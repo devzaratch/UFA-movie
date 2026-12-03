@@ -6,6 +6,10 @@ import AdBanner from '../components/AdBanner.jsx';
 import { catalogEntries } from '../lib/catalog.js';
 import { SITE } from './sitemap.js';
 
+export const metadata = {
+    verification: { google: '2aw9YTOL8m6f6hakm8qqdfSDG3NtpX_1ve0CvkCljn4' },
+};
+
 export default function HomePage() {
     // All entries are rendered server-side (build time): slider, sidebar and every card.
     // HomeGrid is a client component that only toggles visibility for
