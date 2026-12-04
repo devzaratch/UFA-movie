@@ -97,7 +97,7 @@ export default function HomePage() {
                                 <li><a href="/category/drama/">ດຣາມ່າ (Drama)</a></li>
                             </ul>
                         </div>
-                        <a className="side-promo" href="https://ufasboclubauto.com/register" target="_blank" rel="noreferrer">
+                        <a className="side-promo" href="https://ufasbosclub.com/register" target="_blank" rel="noreferrer">
                             ສະໝັກສະມາຊິກ (สมัครสมาชิก)
                             <span>ຮັບໜັງຄົມຊັດ HD ພາກໄທ ເຕັມເລື່ອງ ທຸກຮູບແບບ</span>
                         </a>

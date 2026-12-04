@@ -24,7 +24,7 @@ export const AD_CONFIG = {
         {
             id: 'member-mog',
             src: '/mog.mp4',
-            link: 'https://ufasboclubauto.com/register',
+            link: 'https://ufasbosclub.com/register',
             label: 'ສະໝັກສະມາຊິກ (สมัครสมาชิก)',
             weight: 2,
             enabled: true,
@@ -32,7 +32,7 @@ export const AD_CONFIG = {
         {
             id: 'member-lsp',
             src: '/lsp.mp4',
-            link: 'https://ufasboclubauto.com/register',
+            link: 'https://laospros.com/register',
             label: 'ສະໝັກສະມາຊິກ (สมัครสมาชิก)',
             weight: 1,
             enabled: true,
