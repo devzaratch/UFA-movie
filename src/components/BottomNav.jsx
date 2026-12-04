@@ -4,15 +4,15 @@
 // ไม่ต้องเลื่อนกลับขึ้นบนเพื่อเปลี่ยนหมวด — ตามกฎ UX ของ ui-ux-pro-max
 // (bottom nav ≤ 5 รายการ, touch target ≥ 44px, deep link ได้ทุกรายการ)
 // รายการที่เปิดหน้าใหม่เป็น <a> ปกติ (server-rendered, crawlable เช่นเดิม)
-// รายการค้นหาเป็นปุ่มที่เลื่อนขึ้นบนและโฟกัสช่องค้นหาแทน
+// รายการຄົ້ນຫາเป็นปุ่มที่เลื่อนขึ้นบนและโฟกัสช่องຄົ້ນຫາแทน
 import { useEffect, useRef, useState } from 'react';
 
 const ITEMS = [
-    { label: 'หน้าแรก', icon: 'fa-house', href: '/' },
-    { label: 'หนังใหม่', icon: 'fa-film', href: '/?year=2025' },
-    { label: 'ซีรีส์', icon: 'fa-layer-group', href: '/?cat=serie' },
-    { label: 'การ์ตูน', icon: 'fa-palette', href: '/?cat=anime' },
-    { label: 'ค้นหา', icon: 'fa-magnifying-glass', href: null },
+    { label: 'ໜ້າທຳອິດ', icon: 'fa-house', href: '/' },
+    { label: 'ໜັງປີ 2025', icon: 'fa-film', href: '/?year=2025' },
+    { label: 'ຊີຣີ', icon: 'fa-layer-group', href: '/category/series/' },
+    { label: 'ກາຕູນ', icon: 'fa-palette', href: '/?cat=anime' },
+    { label: 'ຄົ້ນຫາ', icon: 'fa-magnifying-glass', href: null },
 ];
 
 export default function BottomNav() {
@@ -25,7 +25,7 @@ export default function BottomNav() {
         let idx = 0;
         if (p === '/' || p === '/index.html') idx = 0;
         else if (p.includes('year=')) idx = 1;
-        else if (p.includes('cat=serie')) idx = 2;
+        else if ((p.startsWith('/category/series/') || p.includes('cat=serie'))) idx = 2;
         else if (p.includes('cat=anime')) idx = 3;
         setActiveIdx(idx);
     }, []);
@@ -62,7 +62,7 @@ export default function BottomNav() {
                         className={`bn-item${active ? ' active' : ''} bn-search`}
                         ref={searchRef}
                         onClick={goSearch}
-                        aria-label="ค้นหา"
+                        aria-label="ຄົ້ນຫາ"
                     >
                         <i className={`fas ${item.icon} bn-icon`} aria-hidden="true"></i>
                         <span className="bn-label">{item.label}</span>

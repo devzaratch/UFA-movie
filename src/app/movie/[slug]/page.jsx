@@ -49,11 +49,25 @@ export function generateStaticParams() {
     return movieDatabase.map((m) => ({ slug: slugify(m.id, m.title) }));
 }
 
+function searchCopy(m) {
+    const quality = m.quality ? ' ' + m.quality : '';
+    if (m.type === 'series') {
+        const episodes = m.episodes?.length || 0;
+        return {
+            title: `ເບິ່ງຊີຣີ ${m.title} | BOENGNANG`,
+            description: `ເບິ່ງຊີຣີ ${m.title} ອອນໄລນ໌. ມີ ${episodes} ຕອນໃນລາຍການ ເລືອກຕອນທີ່ຢາກເບິ່ງໄດ້ທີ່ BOENGNANG.`,
+        };
+    }
+    return {
+        title: `ເບິ່ງໜັງ ${m.title}${quality} | BOENGNANG`,
+        description: `ເບິ່ງ ${m.title} ອອນໄລນ໌ທີ່ BOENGNANG ແລະ ເລືອກໜັງເລື່ອງອື່ນຈາກລາຍການແນະນຳ.`,
+    };
+}
+
 export async function generateMetadata({ params }) {
     const m = findMovie(params.slug);
     if (!m) return { title: 'BOENGNANG' };
-    const title = `ເບິ່ງໜັງ ${m.title} ເຕັມເລື່ອງ HD | BOENGNANG`;
-    const description = `ເບິ່ງໜັງ ${m.title} ອອນໄລນ໌ຟຣີ ຄົມຊັດ HD ທີ່ BOENGNANG`;
+    const { title, description } = searchCopy(m);
     const slug = slugify(m.id, m.title);
     // Duplicate entries (same title as another entry) point their canonical at
     // the main page so Google indexes one URL per film — plan item #5.
@@ -95,9 +109,9 @@ export default function MoviePage({ params }) {
         );
     }
 
-    const title = `ເບິ່ງໜັງ ${m.title} ເຕັມເລື່ອງ HD | BOENGNANG`;
-    const description = `ເບິ່ງໜັງ ${m.title} ອອນໄລນ໌ຟຣີ ຄົມຊັດ HD ທີ່ BOENGNANG`;
+    const { description } = searchCopy(m);
     const mcat = categoryOf(m);
+    const categoryUrl = `/category/${mcat === 'serie' ? 'series' : mcat}/`;
     const catLabel = CATEGORY_LABEL[mcat] || mcat;
     // Same-title duplicate → link the visitor to the main page (plan item #5).
     const canonId = DUPLICATE_TO_CANONICAL[m.id];
@@ -155,7 +169,7 @@ export default function MoviePage({ params }) {
         "@type": "BreadcrumbList",
         "itemListElement": [
             { "@type": "ListItem", "position": 1, "name": "หน้าแรก", "item": `${SITE}/` },
-            { "@type": "ListItem", "position": 2, "name": catLabel, "item": `${SITE}/?cat=${mcat}` },
+            { "@type": "ListItem", "position": 2, "name": catLabel, "item": `${SITE}${categoryUrl}` },
             { "@type": "ListItem", "position": 3, "name": m.title },
         ],
     };
@@ -175,7 +189,7 @@ export default function MoviePage({ params }) {
                 <div className="title-bar">
                     <a className="tb-title" href={`/movie/${slugify(m.id, m.title)}/`}>{m.title}</a>
                     <span className="crumbs">
-                        <a href="/">หน้าแรก</a> &gt; <a href={`/?cat=${mcat}`}>ดูหนังออนไลน์</a> &gt; <a href={`/?cat=${mcat}`}>{catLabel}</a> &gt; {m.quality || 'HD'}
+                        <a href="/">หน้าแรก</a> &gt; <a href={categoryUrl}>ดูหนังออนไลน์</a> &gt; <a href={categoryUrl}>{catLabel}</a> &gt; {m.quality || 'HD'}
                     </span>
                 </div>
 
@@ -183,7 +197,7 @@ export default function MoviePage({ params }) {
                     <div className="dead-note">
                         <i className="fas fa-triangle-exclamation" aria-hidden="true"></i>{' '}
                         ບໍ່ສາມາດເບິ່ງເລື່ອງນີ້ໄດ້ໃນຂະນະນີ້ (ดูเรื่องนี้ไม่ได้ชั่วคราว) — ແຫຼ່ງວິດີໂອໝົດອາຍຸ ພວກເຮົາກຳລັງຫາແຫຼ່ງໃໝ່.
-                        ລອງເບິ່ງ <a href="/?cat=serie">ຊີລີ້ (ซีรีส์)</a> ຫຼື <a href="/?cat=action">ແອັກຊັນ (แอคชั่น)</a> ກ່ອນ.
+                        ລອງເບິ່ງ <a href="/category/series/">ຊີລີ້ (ซีรีส์)</a> ຫຼື <a href="/category/action/">ແອັກຊັນ (แอคชั่น)</a> ກ່ອນ.
                     </div>
                 )}
 
@@ -206,7 +220,7 @@ export default function MoviePage({ params }) {
                             <h1>{m.title}</h1>
                             <div className="meta-tags">
                                 <span><i className="fas fa-video"></i> {m.quality || 'HD'}</span>
-                                <span><i className="fas fa-tag"></i> <a href={`/?cat=${mcat}`} style={{ color: '#aaa', textDecoration: 'none' }}>{catLabel}</a></span>
+                                <span><i className="fas fa-tag"></i> <a href={categoryUrl} style={{ color: '#aaa', textDecoration: 'none' }}>{catLabel}</a></span>
                                 <span><i className="fas fa-calendar-alt"></i> Update: 2025</span>
                             </div>
                         </article>
@@ -219,11 +233,11 @@ export default function MoviePage({ params }) {
                             <div className="side-title">ໝວດໝູ່ (หมวดหมู่)</div>
                             <ul className="side-list">
                                 <li><a href="/">ທັງໝົດ (ทั้งหมด)</a></li>
-                                <li><a href="/?cat=action">ແອັກຊັນ (Action)</a></li>
-                                <li><a href="/?cat=horror">ໜັງຜີ (Horror)</a></li>
-                                <li><a href="/?cat=anime">ອານິເມະ (Anime)</a></li>
-                                <li><a href="/?cat=serie">ຊີລີ້ (Series)</a></li>
-                                <li><a href="/?cat=drama">ດຣາມ່າ (Drama)</a></li>
+                                <li><a href="/category/action/">ແອັກຊັນ (Action)</a></li>
+                                <li><a href="/category/horror/">ໜັງຜີ (Horror)</a></li>
+                                <li><a href="/category/anime/">ອານິເມະ (Anime)</a></li>
+                                <li><a href="/category/series/">ຊີລີ້ (Series)</a></li>
+                                <li><a href="/category/drama/">ດຣາມ່າ (Drama)</a></li>
                             </ul>
                         </div>
                         <div className="side-box">

@@ -7,6 +7,7 @@ import { catalogEntries } from '../lib/catalog.js';
 import { SITE } from './sitemap.js';
 
 export const metadata = {
+    alternates: { canonical: '/' },
     verification: { google: '2aw9YTOL8m6f6hakm8qqdfSDG3NtpX_1ve0CvkCljn4' },
 };
 
@@ -31,7 +32,7 @@ export default function HomePage() {
                         name: 'BOENGNANG',
                         alternateName: 'ເບິ່ງໜັງອອນໄລນ໌ BOENGNANG',
                         url: `${SITE}/`,
-                        inLanguage: ['th', 'lo'],
+                        inLanguage: ['lo', 'th'],
                         potentialAction: {
                             '@type': 'SearchAction',
                             target: {
@@ -63,20 +64,10 @@ export default function HomePage() {
                 <div className="layout">
                     <div className="content">
                         <div className="seo-box">
-                            <h1>BOENGNANG ‌ເບິ່ງໜັງອອນໄລນ໌ຟຣີ ดูหนังออนไลน์ฟรี ລວມໜັງໃໝ່ 2025 HD ພາກໄທ ເຕັມເລື່ອງ</h1>
-                            <p>
-                                <strong>BOENGNANG</strong> ຍິນດີຕ້ອນຮັບສູ່ ເວັບເບິ່ງໜັງອອນໄລນ໌ທີ່ດີທີ່ສຸດ. ເຮົາຄືແຫຼ່ງຮວມ
-                                <strong>ໜັງໃໝ່ຊົນໂຮງ 2025</strong> ແລະ ຊີລີ້ດັງຈາກທົ່ວໂລກ ຄົມຊັດລະດັບ 4K ແລະ HD
-                                ພາກໄທ ເຕັມເລື່ອງ ເບິ່ງຟຣີບໍ່ມີຄ່າບໍລິການ ອັບເດດໜັງໃຝ່ໃນທຸກມື້.
-                            </p>
-                            <p>
-                                • <strong>ມີຄັບໝວດທຸກທີ່ຢາກເບິ່ງ:</strong> ໜັງແອັກຊັນ ໜັງຜີ ສະຫຍອງຂວັນ ກາຕູນອານິເມະ ດຣາມ່າຮັກ
-                                ແລະ ຊີລີ້ດັງ ພາກໄທ ພາກຊັບ ພາກອັງກິດ ຮອງຮັບການເບິ່ງທັງຜ່ານມືຖື ແລະ ຄອມພິວເຕີ.
-                            </p>
-                            <p>
-                                • <strong>ອັບເດດທຸກມື້ ບໍ່ໃຫ້ພົ້ນທຸກແນວ:</strong> ໜັງຖືກຈັດກຸ່ມເປັນໝວດຫມວດຶດຕາມປີທີ່ອອກສະຫຍາຍ
-                                ຊອກຫາໜັງໄດ້ງ່າຍຈາກຄອກສີສັນ ຫຼື ຂຽນຊື່ໜັງທີ່ຢາກເບິ່ງ ໃນກ່ອງຄັນຄາໂຍນ.
-                            </p>
+                            <h1>ເບິ່ງໜັງອອນໄລນ໌ກັບ BOENGNANG</h1>
+                            <p>ເລືອກໜັງຈາກໂປສເຕີ ຫຼື ພິມຊື່ເລື່ອງໃນຊ່ອງຄົ້ນຫາ. ຖ້າຢາກເບິ່ງໜັງ HD ໃຫ້ຊອກຫາປ້າຍ HD ຢູ່ເທິງໂປສເຕີ.</p>
+                            <p>ມັກເລື່ອງລຶກລັບຊວນຂົນລຸກ? ເລືອກ <a href="/category/horror/">ເບິ່ງໜັງຜີອອນໄລນ໌</a> ຫຼື ເຂົ້າໄປ <a href="/category/series/">ເບິ່ງຊີຣີອອນໄລນ໌</a> ເພື່ອເລືອກເບິ່ງເປັນຕອນ.</p>
+                            <p>ຖ້າຈື່ປີທີ່ໜັງອອກສາຍໄດ້ ໃຫ້ເລືອກປີໃນຕົວກອງດ້ານລຸ່ມ. ທ່ານສາມາດເລືອກໝວດໜັງໃນປີນັ້ນໄດ້ອີກດ້ວຍ.</p>
                         </div>
 
                         <HomeGrid entries={entries} />
@@ -99,11 +90,11 @@ export default function HomePage() {
                             <div className="side-title">ໝວດໝູ່ (หมวดหมู่)</div>
                             <ul className="side-list">
                                 <li><a href="/">ທັງໝົດ (ทั้งหมด)</a></li>
-                                <li><a href="/?cat=action">ແອັກຊັນ (Action)</a></li>
-                                <li><a href="/?cat=horror">ໜັງຜີ (Horror)</a></li>
-                                <li><a href="/?cat=anime">ອະນິເມະ (Anime)</a></li>
-                                <li><a href="/?cat=serie">ຊີລີ້ (Series)</a></li>
-                                <li><a href="/?cat=drama">ດຣາມ່າ (Drama)</a></li>
+                                <li><a href="/category/action/">ແອັກຊັນ (Action)</a></li>
+                                <li><a href="/category/horror/">ໜັງຜີ (Horror)</a></li>
+                                <li><a href="/category/anime/">ອະນິເມະ (Anime)</a></li>
+                                <li><a href="/category/series/">ຊີລີ້ (Series)</a></li>
+                                <li><a href="/category/drama/">ດຣາມ່າ (Drama)</a></li>
                             </ul>
                         </div>
                         <a className="side-promo" href="https://ufasboclubauto.com/register" target="_blank" rel="noreferrer">

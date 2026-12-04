@@ -7,21 +7,21 @@ import SearchBox from './SearchBox.jsx';
 
 export default function Header({ total = null }) {
     const navItems = [
-        { label: 'หน้าแรก', href: '/' },
-        { label: 'หนังใหม่ 2025', href: '/?year=2025' },
-        { label: 'หนังใหม่ 2024', href: '/?year=2024' },
-        { label: 'ຊີລີ່ອອນໄລນ໌ (ซีรีย์)', href: '/?cat=serie' },
-        { label: 'หนังแอ็คชั่น', href: '/?cat=action' },
-        { label: 'หนังผี สยองขวัญ', href: '/?cat=horror' },
-        { label: 'การ์ตูน', href: '/?cat=anime' },
-        { label: 'ດຣາມ່າ (Drama)', href: '/?cat=drama' },
+        { label: 'ໜ້າທຳອິດ', href: '/' },
+        { label: 'ໜັງປີ 2025', href: '/?year=2025' },
+        { label: 'ໜັງປີ 2024', href: '/?year=2024' },
+        { label: 'ຊີຣີອອນໄລນ໌', href: '/category/series/' },
+        { label: 'ໜັງແອັກຊັນ', href: '/category/action/' },
+        { label: 'ໜັງຜີ', href: '/category/horror/' },
+        { label: 'ກາຕູນ', href: '/category/anime/' },
+        { label: 'ດຣາມ່າ (Drama)', href: '/category/drama/' },
     ];
 
     return (
         <>
             {total !== null && (
                 <div className="notice">
-                    ดูหนังออนไลน์ฟรี BOENGNANG มีหนังและซีรีส์ทั้งหมด {total} ເລື່ອງ ອັບເດດໜັງໃໝ່ທຸກວັນ.
+                    BOENGNANG ລວມໜັງ ແລະ ຊີຣີ {total} ເລື່ອງ
                 </div>
             )}
 

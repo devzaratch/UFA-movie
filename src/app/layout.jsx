@@ -3,22 +3,20 @@ import StickyAd from '../components/StickyAd.jsx';
 import { SITE } from './sitemap.js';
 import './globals.css';
 
+const title = 'ເບິ່ງໜັງອອນໄລນ໌ ແລະ ໜັງ HD | BOENGNANG';
+const description = 'ເລືອກເບິ່ງໜັງ ແລະ ຊີຣີອອນໄລນ໌ຕາມແນວທີ່ມັກ. ຄົ້ນຫາຕາມຊື່ເລື່ອງ ຫຼື ເລືອກຕາມປີທີ່ອອກສາຍ.';
+
 export const metadata = {
     metadataBase: new URL(SITE),
-    title: 'BOENGNANG ເບິ່ງໜັງອອນໄລນ໌ຟຣີ ดูหนังออนไลน์ฟรี หนังใหม่ 2025 HD',
-    description: 'BOENGNANG ເວັບເບິ່ງໜັງອອນໄລນ໌ຟຣີ ລວມໜັງໃຝ່ 2025 ຄົມຊັດລະດັບ HD ເຕັມເລື່ອງ ມີທັງໜັງແອັກຊັນ ໜັງຜີ ໜັງຮັກ ແລະ ກາຕູນ ອັບເດດໃໝ່ທຸກມື້',
-    keywords: ['ເບິ່ງໜັງອອນໄລນ໌', 'ໜັງໃຝ່ 2025', 'ເບິ່ງໜັງຟຣີ', 'BOENGNANG', 'ดูหนังออนไลน์', 'หนังใหม่ 2025', 'ดูหนังฟรี'],
-    openGraph: {
-        title: 'BOENGNANG | ເບິ່ງໜັງອອນໄລນ໌ຟຣີ 2025',
-        description: 'ລວມໜັງໃຝ່ຊົນໂຮງ ແລະ ຊີລີ້ດັງ ພາກໄທ HD',
-        images: ['/og/default.jpg'],
-    },
+    title,
+    description,
+    openGraph: { title, description, locale: 'lo_LA', images: ['/og/default.jpg'] },
     icons: { icon: '/favicon.png' },
 };
 
 export default function RootLayout({ children }) {
     return (
-        <html lang="th">
+        <html lang="lo">
             <body>
                 {/* React hoists these link/meta tags to <head>.
                     preconnect to every third-party origin we load resources from

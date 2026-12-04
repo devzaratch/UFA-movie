@@ -71,6 +71,21 @@ const ldGraph = (html) => [...html.matchAll(/<script type="application\/ld\+json
     .filter(Boolean);
 
 const homeHtml = readPage('index.html');
+const { categoryPages } = await import('../src/lib/category-pages.js');
+const { catalogEntries } = await import('../src/lib/catalog.js');
+for (const [slug, { category, heading }] of Object.entries(categoryPages)) {
+    const path = `/category/${slug}/`;
+    const html = readPage(`category/${slug}/index.html`);
+    const expected = catalogEntries.filter((movie) => movie.category === category);
+    const cards = [...html.matchAll(/<a class="card" href="([^"]+)" data-cat="([^"]+)"/g)];
+    if (!homeHtml.includes(`href="${path}"`) || !urls.includes(SITE + path)
+        || !html.includes(`rel="canonical" href="${SITE}${path}"`)
+        || !html.includes('<html lang="lo"') || !html.includes(`<h1>${heading}</h1>`)
+        || cards.length !== expected.length
+        || cards.some(([, href, cat], i) => cat !== category || href !== `/movie/${expected[i].slug}/`)) {
+        throw new Error(`Invalid static category page: ${path}`);
+    }
+}
 const notFound = readPage('404.html');
 
 // VideoObject only exists on live titles; homepage cards are alive-only, so

@@ -13,6 +13,7 @@ import { DUPLICATE_TO_CANONICAL } from '../data/duplicates.js';
 import { DEAD_IDS } from '../data/dead-links.js';
 import { slugify } from '../lib/slug.js';
 import { totalPages } from '../lib/catalog.js';
+import { categoryPages } from '../lib/category-pages.js';
 
 export const SITE = 'https://boengnang.vercel.app';
 
@@ -40,6 +41,11 @@ export default function sitemap() {
             priority: 0.3,
         },
         // Static catalog pages 2…N (page 1 is the homepage).
+        ...Object.keys(categoryPages).map((slug) => ({
+            url: `${SITE}/category/${slug}/`,
+            changeFrequency: 'weekly',
+            priority: 0.7,
+        })),
         ...Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => ({
             url: `${SITE}/page/${i + 2}/`,
             lastModified: new Date(),

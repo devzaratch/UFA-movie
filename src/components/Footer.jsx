@@ -2,13 +2,13 @@
 // same as the header — no client routing) + copyright.
 export default function Footer() {
     const links = [
-        { label: 'ดูหนังออนไลน์', href: '/' },
-        { label: 'หนังใหม่ 2025', href: '/?year=2025' },
-        { label: 'ซีรีย์ออนไลน์', href: '/?cat=serie' },
-        { label: 'หนังแอ็คชั่น', href: '/?cat=action' },
-        { label: 'หนังผี สยองขวัญ', href: '/?cat=horror' },
-        { label: 'หนังการ์ตูน', href: '/?cat=anime' },
-        { label: 'หนังดราม่า', href: '/?cat=drama' },
+        { label: 'ເບິ່ງໜັງອອນໄລນ໌', href: '/' },
+        { label: 'ໜັງປີ 2025', href: '/?year=2025' },
+        { label: 'ຊີຣີອອນໄລນ໌', href: '/category/series/' },
+        { label: 'ໜັງແອັກຊັນ', href: '/category/action/' },
+        { label: 'ໜັງຜີ', href: '/category/horror/' },
+        { label: 'ກາຕູນ', href: '/category/anime/' },
+        { label: 'ໜັງດຣາມ່າ', href: '/category/drama/' },
         { label: 'ນະໂຍບາຍຄວາມສ່ວນຕົວ (Privacy)', href: '/privacy/' },
         { label: 'ຕິດຕໍ່ເຮົາ (Contact)', href: '/contact/' },
         { label: 'ສະຖານະລະບົບ (Ops)', href: '/ops/' },
@@ -24,9 +24,7 @@ export default function Footer() {
                     ))}
                 </p>
                 <p>
-                    BOENGNANG ຄືເວັບດ່ວນໜັງອອນໄລນ໌ ທີ່ລວມໜັງຊົນໂຮງ ໜັງຜີ ກາຕູນ ແລະ ຊີລີ້ໄວ້ຄັບທຸກໝວດ
-                    ອັບເດດໜັງໃຝ່ທຸກມື້ ຮອງຮັບການເບິ່ງຜ່ານມືຖື ແລະ ຄອມພິວເຕີ ຕະຫຼອດ 24 ຊົ່ວໂມງ
-                    ອອກແບບໃຫ້ຮ້າຍໃຊ້ງ່າຍ ຊອກຫາໜັງໄດ້ຢ່າງລະອຽດ.
+                    BOENGNANG ລວມໜັງອອນໄລນ໌ ແລະ ຊີຣີໃຫ້ເລືອກຕາມແນວທີ່ມັກ. ຄົ້ນຫາຊື່ເລື່ອງໄດ້ທັງພາສາລາວ ແລະ ພາສາໄທ.
                 </p>
                 <p className="copy">Copyright © 2025-2026 BOENGNANG. All Rights Reserved. | ເບິ່ງໜັງອອນໄລນ໌ຟຣີ</p>
             </footer>
