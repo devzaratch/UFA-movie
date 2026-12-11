@@ -12,14 +12,14 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           npm install --no-save playwright@1.56.1
-          npx playwright install chromium --with-deps
+          google-chrome --version
       - name: Open both features on production
         working-directory: ${{ runner.temp }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { chromium } from 'playwright';
-          const browser = await chromium.launch();
+          const browser = await chromium.launch({ channel: 'chrome' });
           try {
             const site = 'https://boengnang.vercel.app';
             const page = await browser.newPage();
