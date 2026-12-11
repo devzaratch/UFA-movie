@@ -29,6 +29,10 @@ export default function sitemap() {
             priority: 1.0,
         },
         {
+            url: `${SITE}/updates/`,
+            changeFrequency: 'daily',
+        },
+        {
             url: `${SITE}/privacy/`,
             lastModified: new Date(),
             changeFrequency: 'yearly',

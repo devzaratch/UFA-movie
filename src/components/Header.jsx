@@ -8,6 +8,7 @@ import SearchBox from './SearchBox.jsx';
 export default function Header({ total = null }) {
     const navItems = [
         { label: 'ໜ້າທຳອິດ', href: '/' },
+        { label: 'ອັບເດດລ່າສຸດ', href: '/updates/' },
         { label: 'ໜັງປີ 2025', href: '/?year=2025' },
         { label: 'ໜັງປີ 2024', href: '/?year=2024' },
         { label: 'ຊີຣີອອນໄລນ໌', href: '/category/series/' },

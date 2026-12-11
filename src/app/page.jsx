@@ -2,6 +2,8 @@ import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import BottomNav from '../components/BottomNav.jsx';
 import HomeGrid from '../components/HomeGrid.jsx';
+import MoodPicker from '../components/MoodPicker.jsx';
+import { moodGroups } from '../lib/mood-picks.js';
 import AdBanner from '../components/AdBanner.jsx';
 import { catalogEntries } from '../lib/catalog.js';
 import { SITE } from './sitemap.js';
@@ -70,6 +72,7 @@ export default function HomePage() {
                             <p>ຖ້າຈື່ປີທີ່ໜັງອອກສາຍໄດ້ ໃຫ້ເລືອກປີໃນຕົວກອງດ້ານລຸ່ມ. ທ່ານສາມາດເລືອກໝວດໜັງໃນປີນັ້ນໄດ້ອີກດ້ວຍ.</p>
                         </div>
 
+                        <MoodPicker groups={moodGroups(entries)} />
                         <HomeGrid entries={entries} />
                     </div>
 

@@ -381,3 +381,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
     /* Footer breathing room above the tab bar */
     .footer-seo { padding: 20px 5% calc(30px + env(safe-area-inset-bottom)); }
 }
+.discovery { color: #f6f6f6; }
+.discovery h2 { color: #ffcf18; font-size: 1.25rem; margin: 0 0 12px; }
+.discovery section, .mood-picker { background: #181a1f; padding: 16px; margin: 16px 0; border-radius: 8px; }
+.discovery ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.discovery li + li { border-top: 1px solid #414148; }
+.discovery li { padding: 8px 0; }
+.discovery li a { color: #fff; display: inline-flex; min-height: 44px; align-items: center; }
+.discovery li a:hover { color: #ffcf18; }
+.discovery small { display: block; color: #c5c5c9; line-height: 1.5; }
+.mood-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.mood-choices button { cursor: pointer; min-height: 44px; padding: 6px 14px; border: 1px solid #8d814f; border-radius: 24px; background: #222; color: white; font: inherit; }
+.mood-choices button[aria-pressed="true"] { background: #ffcf18; color: #171717; font-weight: bold; }
+.discovery :focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.mood-title { gap: 12px; }
+.mood-title img { object-fit: cover; border-radius: 3px; }

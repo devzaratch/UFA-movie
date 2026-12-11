@@ -33,11 +33,14 @@ jobs:
       - name: Check stream links (rewrites src/data/dead-links.js)
         run: node scripts/check-links.mjs
 
+      - name: Record catalog changes
+        run: node scripts/record-catalog-updates.mjs
+
       - name: Commit & push update (only when changed)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/dead-links.js scripts/link-health-report.json
+          git add src/data/dead-links.js src/data/catalog-updates.json scripts/link-health-report.json
           git add -f scripts/.link-health-cache.json
           if git diff --cached --quiet; then
             echo "No dead-link changes — nothing to commit"
