@@ -223,3 +223,21 @@ const features = {
 };
 
 console.log(JSON.stringify({ checkHome, sitemapUrls: urls.length, movieUrls: movieUrls.length, samples: results, features }, null, 1));
+
+const { categoryPages } = await import('../src/lib/category-pages.js');
+for (const [slug, { heading }] of Object.entries(categoryPages)) {
+    const path = `/category/${slug}/`;
+    const html = readPage(`category/${slug}/index.html`);
+    const checks = {
+        sitemap: urls.includes(SITE + path),
+        homepageLink: home.includes(`href="${path}"`),
+        canonical: html.includes(`rel="canonical" href="${SITE}${path}"`),
+        indexable: !/<meta name="robots"[^>]*content="[^"]*noindex/i.test(html),
+        heading: html.includes(`<h1>${heading}</h1>`),
+        movieLinks: html.includes('href="/movie/'),
+    };
+    for (const [name, passed] of Object.entries(checks)) {
+        if (!passed) throw new Error(`Category SEO check failed: ${path} ${name}`);
+    }
+    console.log(`Category SEO checks passed for ${path}`);
+}

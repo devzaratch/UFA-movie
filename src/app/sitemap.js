@@ -24,7 +24,6 @@ export default function sitemap() {
     return [
         {
             url: `${SITE}/`,
-            lastModified: new Date(),
             changeFrequency: 'daily',
             priority: 1.0,
         },
@@ -34,13 +33,11 @@ export default function sitemap() {
         },
         {
             url: `${SITE}/privacy/`,
-            lastModified: new Date(),
             changeFrequency: 'yearly',
             priority: 0.3,
         },
         {
             url: `${SITE}/contact/`,
-            lastModified: new Date(),
             changeFrequency: 'yearly',
             priority: 0.3,
         },
@@ -52,7 +49,6 @@ export default function sitemap() {
         })),
         ...Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => ({
             url: `${SITE}/page/${i + 2}/`,
-            lastModified: new Date(),
             changeFrequency: 'daily',
             priority: 0.4,
         })),
@@ -60,7 +56,6 @@ export default function sitemap() {
             .filter((m) => !DUPLICATE_TO_CANONICAL[m.id] && !DEAD_IDS.has(m.id))
             .map((m) => ({
                 url: `${SITE}/movie/${slugify(m.id, m.title)}/`,
-                lastModified: new Date(),
                 changeFrequency: m.type === 'series' ? 'weekly' : 'monthly',
                 priority: m.type === 'series' ? 0.9 : 0.8,
             })),
