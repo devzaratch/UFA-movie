@@ -81,6 +81,7 @@ for (const [slug, { category, heading }] of Object.entries(categoryPages)) {
     if (!homeHtml.includes(`href="${path}"`) || !urls.includes(SITE + path)
         || !html.includes(`rel="canonical" href="${SITE}${path}"`)
         || !html.includes('<html lang="lo"') || !html.includes(`<h1>${heading}</h1>`)
+        || /<meta name="robots"[^>]*content="[^"]*noindex/i.test(html)
         || cards.length !== expected.length
         || cards.some(([, href, cat], i) => cat !== category || href !== `/movie/${expected[i].slug}/`)) {
         throw new Error(`Invalid static category page: ${path}`);
@@ -223,21 +224,3 @@ const features = {
 };
 
 console.log(JSON.stringify({ checkHome, sitemapUrls: urls.length, movieUrls: movieUrls.length, samples: results, features }, null, 1));
-
-const { categoryPages } = await import('../src/lib/category-pages.js');
-for (const [slug, { heading }] of Object.entries(categoryPages)) {
-    const path = `/category/${slug}/`;
-    const html = readPage(`category/${slug}/index.html`);
-    const checks = {
-        sitemap: urls.includes(SITE + path),
-        homepageLink: home.includes(`href="${path}"`),
-        canonical: html.includes(`rel="canonical" href="${SITE}${path}"`),
-        indexable: !/<meta name="robots"[^>]*content="[^"]*noindex/i.test(html),
-        heading: html.includes(`<h1>${heading}</h1>`),
-        movieLinks: html.includes('href="/movie/'),
-    };
-    for (const [name, passed] of Object.entries(checks)) {
-        if (!passed) throw new Error(`Category SEO check failed: ${path} ${name}`);
-    }
-    console.log(`Category SEO checks passed for ${path}`);
-}
