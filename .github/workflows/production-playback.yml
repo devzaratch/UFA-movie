@@ -1,0 +1,67 @@
+name: Check BOENGNANG production SEO
+on:
+  push:
+    branches: [codex/seo-check-13e7fcc]
+permissions: {}
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Prepare browser
+        working-directory: ${{ runner.temp }}
+        run: npm install --no-save playwright@1.56.1
+      - name: Test live catalog and SEO
+        working-directory: ${{ runner.temp }}
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const site='https://boengnang.vercel.app/';
+          for(let i=0;i<36;i++){
+           const html=await (await fetch(site+'category/action/')).text();
+           if(html.includes('-m5195/</') || /<li><a href="[^"]+-m5195\//.test(html))break;
+           await new Promise(resolve=>setTimeout(resolve,15000));
+          }
+          const browser=await chromium.launch({channel:'chrome'});
+          try{
+           const page=await browser.newPage();
+           await page.route('**/*',r=>r.request().url().startsWith(site)&&['document','script','stylesheet'].includes(r.request().resourceType())?r.continue():r.abort());
+           async function check(path,canonical=path){
+             const res=await page.goto(site+path,{waitUntil:'domcontentloaded'});
+             assert.equal(res.status(),200,path);
+             assert.deepEqual(await page.locator('link[rel=canonical]').evaluateAll(ls=>ls.map(l=>l.href)),[site+canonical]);
+             assert(!/noindex/i.test(await page.locator('meta[name=robots]').first().getAttribute('content',{timeout:500}).catch(()=>'')));
+           }
+           await check('');
+           const links=await page.locator('.card').evaluateAll(ls=>ls.map(l=>l.href));
+           const sitemap=await (await fetch(site+'sitemap.xml')).text();
+           console.log('::notice::cards '+links.length+' sitemap '+sitemap.split('<loc>').length);
+           for(const query of ['cat=serie','cat=drama','cat=action','year=2024']){
+              await check('?'+query,'');
+              await page.waitForFunction(q=>{
+                const cards=[...document.querySelectorAll('.card:not(.card-hide)')];
+                return cards.length>0 && cards.every(c=>q==='year=2024'?c.textContent.includes('(2024)'):c.dataset.cat===q.slice(4))
+              },query);
+              console.log('::notice::canonical + filter OK '+query);
+           }
+           for(const slug of ['action','anime','horror','drama','series']){
+             const path='category/'+slug+'/';
+             await check(path);
+             assert(sitemap.includes(site+path));
+             assert.equal(await page.locator('.seo-box li a').count(),2);
+             console.log('::notice::'+slug+' OK');
+           }
+           const ids=["m5195","m5193","m4998","m4780","m5176","m867","m5136","m4952","s5200","s5180","s3330","s5160","s5140","s5178","m5197","m5194","m5192","m5191","m5190","m5189","m5186","m5166","m5177","m5132","m4968"];
+           for(const id of ids){
+             const url=links.find(u=>u.endsWith('-'+id+'/'));
+             assert(url,id);
+             const res=await fetch(url);
+             assert.equal(res.status,200);
+             const html=await res.text();
+             const description=html.match(/name="description" content="([^"]+)"/)?.[1];
+             assert(description && html.replaceAll('<!-- -->','').includes('</strong> '+description+'</p>') && html.includes('"description":"'+description+'"'),id);
+           }
+           console.log('::notice::all '+ids.length+' descriptions OK');
+          } catch(e){console.log('::notice::'+String(e).slice(0,350));throw e}finally{await browser.close()}
+          JS
