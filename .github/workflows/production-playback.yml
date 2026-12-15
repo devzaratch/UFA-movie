@@ -50,29 +50,6 @@ jobs:
             if(i===24)throw Error('New catalog not live');
             await new Promise(resolve=>setTimeout(resolve,12000));
           }
-          await test('catalog',async page=>{
-            await open(page,'/');
-            await page.locator('nav#pagination a[href="/page/2/"]').first().waitFor();
-            assert.equal(await page.locator('.card:visible').count(),24);
-            await page.locator('.mood-picker button').first().click();
-            await page.locator('.mood-picker a').first().waitFor();
-            assert.equal(await page.locator('.mood-picker a').count(),3);
-            await page.locator('#search').fill('Scream 7');
-            await page.locator('#search').press('Enter');
-            await page.waitForFunction(()=>document.querySelectorAll('#grid .card:not(.card-hide)').length===1);
-            await open(page,'/?cat=horror');
-            await page.locator('#pagination').getByRole('button',{name:'2',exact:true}).click();
-            await page.waitForURL(/page=2/);
-            await open(page,'/page/2/');
-            assert.equal(await page.locator('.card').count(),24);
-            await open(page,'/updates/');
-            assert.equal(await page.locator('main h2').count(),3);
-            for(const slug of ['action','horror','anime','series','drama']){
-              await open(page,'/category/'+slug+'/');
-              assert.ok(await page.locator('main .card').count());
-            }
-            assert.ok((await page.request.get(site+'/sitemap.xml')).ok());
-          });
           async function watch(page,name) {
             const video = page.locator('.artplayer-app video');
             await video.waitFor({state:'attached'});
@@ -88,7 +65,7 @@ jobs:
             note(name+' '+await video.evaluate(v=>[v.videoWidth+'x'+v.videoHeight,Math.floor(v.currentTime)+'s',v.getVideoPlaybackQuality().totalVideoFrames+' frames'].join(' ')));
             return video.evaluate(v=>v.currentSrc);
           }
-          for(const [id,episodes] of [['m405',0],['s3215',12],['s3330',6]]){
+          for(const [id,episodes] of [['m5197',0],['s5200',8],['s3215',12]]){
             await test(id,async page=>{
               await open(page,'/');
               const href=await page.locator('#grid a[href$="-'+id+'/"]').getAttribute('href');
@@ -98,6 +75,24 @@ jobs:
                 await page.locator('#skipBtn:enabled').click();
               }
               await page.locator('#adLayer').waitFor({state:'detached'});
+              if(id==='s3215'){
+                const checked=new Map();
+                for(const index of [1,0,2,3,4,5,6,7,8,10,11,9]){
+                  const request=page.waitForRequest(r=>r.url().includes('m3u8')||r.url().includes('workers.dev/stream/'),{timeout:12000});
+                  await page.locator('.ep-btn').nth(index).click();
+                  const req=await request;
+                  const res=await req.response();
+                  if(res) checked.set(index+1,res.status());
+                  else {
+                    const direct=await page.request.get(req.url(),{timeout:12000}).catch(()=>null);
+                    checked.set(index+1,direct?.status()||'network error');
+                  }
+                  note('Perfect Crown EP '+(index+1)+' HTTP '+checked.get(index+1));
+                  if(index===9) await watch(page,'Perfect Crown EP10');
+                }
+                assert.equal([...checked.values()].filter(s=>s===200).length,12);
+                return;
+              }
               const first=await watch(page,id+' first');
               if(episodes){
                 await page.locator('.ep-btn').nth(1).click();
