@@ -1,6 +1,8 @@
 // Footer: gold border + category keyword links (plain <a> full navigation,
 // same as the header — no client routing) + copyright.
-export default function Footer() {
+import BottomNav from './BottomNav.jsx';
+
+export default function Footer({ showNav = true }) {
     const links = [
         { label: 'ເບິ່ງໜັງອອນໄລນ໌', href: '/' },
         { label: 'ໜັງປີ 2025', href: '/?year=2025' },
@@ -28,6 +30,7 @@ export default function Footer() {
                 </p>
                 <p className="copy">Copyright © 2025-2026 BOENGNANG. All Rights Reserved. | ເບິ່ງໜັງອອນໄລນ໌ຟຣີ</p>
             </footer>
+            {showNav && <BottomNav />}
         </>
     );
 }

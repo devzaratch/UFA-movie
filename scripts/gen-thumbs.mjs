@@ -7,7 +7,7 @@
 // explicit width/height in the markup to stop layout shift (CLS).
 //
 // Usage: node scripts/gen-thumbs.mjs [--fresh]
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, extname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';

@@ -3,11 +3,7 @@
 // bouncing (plan item #6).
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
-import { movieDatabase } from '../data/movies.js';
-import { DEAD_IDS } from '../data/dead-links.js';
-import { DUPLICATE_TO_CANONICAL } from '../data/duplicates.js';
-import { posterFor } from '../lib/posters.js';
-import { slugify } from '../lib/slug.js';
+import { catalogEntries } from '../lib/catalog.js';
 
 export const metadata = {
     title: 'ບໍ່ພົບໜ້າ (404) | BOENGNANG',
@@ -17,11 +13,8 @@ export const metadata = {
 // Deterministic picks at build time (no Math.random → the static file is stable):
 // take every Nth playable title, newest-looking first.
 function picks(n) {
-    const alive = movieDatabase
-        .filter((m) => !DEAD_IDS.has(m.id) && !DUPLICATE_TO_CANONICAL[m.id])
-        .reverse();
-    const step = Math.max(1, Math.floor(alive.length / n));
-    return Array.from({ length: n }, (_, i) => alive[i * step]).filter(Boolean);
+    const step = Math.max(1, Math.floor(catalogEntries.length / n));
+    return Array.from({ length: n }, (_, i) => catalogEntries[i * step]).filter(Boolean);
 }
 
 export default function NotFound() {
@@ -44,15 +37,15 @@ export default function NotFound() {
                     <h2 className="related-title">ໜັງແນະນຳ (หนังแนะนำ ลองดูสักเรื่อง)</h2>
                     <div className="rel-grid">
                         {suggested.map((m) => (
-                            <a key={m.id} className="rel-card" href={`/movie/${slugify(m.id, m.title)}/`}>
-                                <img src={posterFor(m)} alt={m.title} width={252} height={378} loading="lazy" />
+                            <a key={m.id} className="rel-card" href={`/movie/${m.slug}/`}>
+                                <img src={m.poster} alt={m.title} width={252} height={378} loading="lazy" />
                                 <span>{m.title}</span>
                             </a>
                         ))}
                     </div>
                 </section>
             </main>
-            <Footer />
+            <Footer showNav={false} />
         </>
     );
 }

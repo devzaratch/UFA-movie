@@ -25,10 +25,7 @@ const corsHeaders = {
 };
 
 function json(err, status) {
-    return new Response(JSON.stringify({ error: err }), {
-        status,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-    });
+    return Response.json({ error: err }, { status, headers: corsHeaders });
 }
 
 function isAllowedHost(hostname) {
@@ -73,10 +70,7 @@ async function handleReport(request, env) {
     const ip = request.headers.get('cf-connecting-ip') || 'unknown';
     const bucket = 'rl:' + (await sha256(ip + id));
     if (await env.REPORTS.get(bucket)) {
-        return new Response(JSON.stringify({ ok: true, duplicate: true }), {
-            status: 200,
-            headers: { ...corsHeaders, 'content-type': 'application/json' },
-        });
+        return Response.json({ ok: true, duplicate: true }, { headers: corsHeaders });
     }
     await env.REPORTS.put(bucket, '1', { expirationTtl: RATE_LIMIT_SECONDS });
 
@@ -88,10 +82,7 @@ async function handleReport(request, env) {
         ua: (request.headers.get('user-agent') || '').slice(0, 160),
     }));
 
-    return new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-    });
+    return Response.json({ ok: true }, { headers: corsHeaders });
 }
 
 async function handleReportList(request, env, reqUrl) {
@@ -109,10 +100,7 @@ async function handleReportList(request, env, reqUrl) {
         }
     }
     items.sort((a, b) => (a.ts < b.ts ? 1 : -1));
-    return new Response(JSON.stringify({ count: items.length, items }), {
-        status: 200,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-    });
+    return Response.json({ count: items.length, items }, { headers: corsHeaders });
 }
 
 async function sha256(text) {

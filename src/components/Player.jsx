@@ -5,20 +5,14 @@
 // (hls.js, Artplayer) are injected at runtime and awaited before init.
 import { useEffect, useRef, useState } from 'react';
 import { track } from '@vercel/analytics';
+import { WORKER_BASE } from '../data/site-info.js';
 import { AD_CONFIG, activeAds } from '../data/ads.js';
 
 // Pre-roll ads come from src/data/ads.js (edit campaigns there, not here).
 const ADS = activeAds();
 const SKIP_SECONDS = AD_CONFIG.skipSeconds;
 
-// The vdohls.com hosts reject requests whose Referer is not one of their
-// partner sites, so those m3u8s are fetched through our Cloudflare Worker
-// proxy (stream-proxy/worker.js) which injects the accepted Referer and
-// rewrites child playlists/segments to loop back through itself.
-// master.streamhls.com / steamhls88.com are the opposite: any cross-site
-// Referer gets a Cloudflare challenge, while no-referer requests pass — our
-// title pages already send no referrer, so those play directly.
-const STREAM_PROXY = 'https://boengnang-stream.phonthebtilavun25599.workers.dev/stream/';
+const STREAM_PROXY = WORKER_BASE + '/stream/';
 const withProxy = (url) => {
     try {
         return new URL(url).hostname.endsWith('vdohls.com')
@@ -41,12 +35,9 @@ function loadScript(src) {
 }
 
 export default function Player({ movie }) {
-    const m = {
-        ...movie,
-        // guard: a series with no episodes quietly behaves like a movie (would play nothing)
-        ...(movie.type === 'series' && (!movie.episodes || movie.episodes.length === 0)
-            ? { type: 'movie' } : {}),
-    };
+    const m = movie.type === 'series' && !movie.episodes?.length
+        ? { ...movie, type: 'movie' }
+        : movie;
 
     const artRef = useRef(null);
     const hlsRef = useRef(null);
@@ -141,9 +132,6 @@ export default function Player({ movie }) {
         ])
             .then(() => {
                 if (disposed || !window.Artplayer || !window.Hls) return;
-                // Artplayer is a class — it must be constructed with `new`
-                // (calling it bare throws "Class constructor cannot be invoked
-                // without 'new'" and the player never initializes).
                 const art = new window.Artplayer({
                     container: '.artplayer-app',
                     url: withProxy(m.type === 'series' ? m.episodes[0].url : m.url),
@@ -291,6 +279,12 @@ export default function Player({ movie }) {
     };
 
     const currentAd = ADS[adIndex];
+    const autoNextControl = (
+        <>
+            <input type="checkbox" checked={autoNext} onChange={(e) => setAutoNextPref(e.target.checked)} />
+            {' '}ຫຼິ້ນຕອນຕໍ່ໄປອັດຕະໂນມັດ (เล่นตอนถัดไปอัตโนมัติ)
+        </>
+    );
 
     return (
         <>
@@ -338,10 +332,7 @@ export default function Player({ movie }) {
                                 ຍົກເລີກ (ยกเลิก)
                             </button>
                         </div>
-                        <label className="next-ep-auto">
-                            <input type="checkbox" checked={autoNext} onChange={(e) => setAutoNextPref(e.target.checked)} />
-                            {' '}ຫຼິ້ນຕອນຕໍ່ໄປອັດຕະໂນມັດ (เล่นตอนถัดไปอัตโนมัติ)
-                        </label>
+                        <label className="next-ep-auto">{autoNextControl}</label>
                     </div>
                 )}
                 {(initError || playError) && (
@@ -359,10 +350,7 @@ export default function Player({ movie }) {
                     {/* title/meta are rendered server-side; only the episode picker needs interactivity */}
                     <div className="ep-list">
                         <p><i className="fas fa-list"></i> ເລືອກຕອນເບິ່ງ (เลือกตอน):</p>
-                        <label className="auto-next-toggle">
-                            <input type="checkbox" checked={autoNext} onChange={(e) => setAutoNextPref(e.target.checked)} />
-                            {' '}ຫຼິ້ນຕອນຕໍ່ໄປອັດຕະໂນມັດ (เล่นตอนถัดไปอัตโนมัติ)
-                        </label>
+                        <label className="auto-next-toggle">{autoNextControl}</label>
                         <div className="ep-tabs">
                             {/* real buttons: keyboard/screen-reader operable (class kept for verify-build) */}
                             {m.episodes.map((ep, i) => (

@@ -4,11 +4,10 @@
 // Vercel caps routes (rewrites/redirects) at 2048 and the catalog is bigger.
 // Google follows JavaScript redirects for indexing, so the legacy URLs stay
 // discoverable through sitemap-less but still-linked entry points.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { movieDatabase } from '../src/data/movies.js';
+import { slugify } from '../src/lib/slug.js';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-const { movieDatabase } = await import('../src/data/movies.js');
-const { slugify } = await import('../src/lib/slug.js');
 
 const map = {};
 for (const m of movieDatabase) map[m.id] = `/movie/${slugify(m.id, m.title)}/`;

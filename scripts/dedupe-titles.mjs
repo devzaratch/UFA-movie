@@ -17,16 +17,15 @@
 // the homepage catalog and sitemap.
 //
 // Usage: node scripts/dedupe-titles.mjs
+import { movieDatabase } from '../src/data/movies.js';
+import { DEAD_IDS } from '../src/data/dead-links.js';
 import { writeFileSync } from 'node:fs';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { normalizeText, stripMarks } from '../src/lib/search.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_FILE = join(ROOT, 'src', 'data', 'duplicates.js');
-
-const { movieDatabase } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'movies.js')).href);
-const { DEAD_IDS } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'dead-links.js')).href);
 
 const num = (id) => parseInt(id.slice(1), 10) || 0;
 const titleKey = (m) => stripMarks(normalizeText(m.title || ''));

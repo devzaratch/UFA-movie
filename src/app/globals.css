@@ -170,12 +170,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .footer-seo a:hover { text-decoration: underline; }
 .footer-seo .copy { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 15px; text-align: center; }
 
-/* ── Per-title player page ── */
-.nav-back { padding: 12px 5%; background: #000; position: sticky; top: 0; z-index: 1000; border-bottom: 1px solid #262626; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.nav-back .back-link { color: #fff; text-decoration: none; font-weight: bold; display: flex; align-items: center; gap: 10px; }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--gold); font-family: 'Oswald', Arial, sans-serif; font-size: 20px; font-weight: 600; text-decoration: none; }
-.brand img { height: 40px; display: block; }
-
 /* Title bar above the player: title left, breadcrumb right */
 .title-bar { max-width: 1240px; margin: 18px auto 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 16px; }
 .title-bar .tb-title { color: var(--gold); font-size: 18px; text-decoration: none; }

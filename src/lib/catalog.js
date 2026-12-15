@@ -1,11 +1,4 @@
-// Shared catalog data.
-//
-// One source of truth for the homepage grid and the static /page/N/ pages:
-// - entries are NEWEST first (movies.js is stored oldest → newest),
-// - dead links and duplicate titles are left out (the homepage never shows them).
-//
-// Paging maths lives in ./paging.js (no data imports) so client components can
-// import it without dragging the 3MB title DB into the browser bundle.
+// Only catalog fields cross the HomeGrid client boundary. Playback data stays on title pages.
 import { movieDatabase } from '../data/movies.js';
 import { DEAD_IDS } from '../data/dead-links.js';
 import { DUPLICATE_TO_CANONICAL } from '../data/duplicates.js';
@@ -14,18 +7,19 @@ import { categoryOf } from './category.js';
 import { slugify, yearOf } from './slug.js';
 import { PER_PAGE } from './paging.js';
 
-export const catalogEntries = movieDatabase
-    .filter((m) => !DEAD_IDS.has(m.id) && !DUPLICATE_TO_CANONICAL[m.id])
+export const liveMovies = movieDatabase.filter(m => !DEAD_IDS.has(m.id) && !DUPLICATE_TO_CANONICAL[m.id]);
+
+export const catalogEntries = liveMovies
     .map((m) => ({
-        ...m,
+        id: m.id,
+        title: m.title,
+        quality: m.quality,
+        rating: m.rating,
+        type: m.type,
         slug: slugify(m.id, m.title),
         year: yearOf(m.title),
-        // corrected category (see scripts/rebalance-categories.mjs)
         category: categoryOf(m),
-        // locally mirrored poster when available (posterFor falls back to the
-        // external url) — slider, sidebar and grid all use m.poster
         poster: posterFor(m),
-        // 120px thumb for the sidebar list (36×54 on screen)
         micro: microPosterFor(m),
     }))
     .reverse();

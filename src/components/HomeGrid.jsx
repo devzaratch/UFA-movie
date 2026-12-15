@@ -1,24 +1,15 @@
 'use client';
 
-// Interactive part of the catalog: hides/shows the statically rendered cards.
-// All cards stay in the prerendered HTML (SEO); this component only toggles visibility.
-//
-// Catalog controls (redesigned):
-//   - A sticky filter bar (category chips with live counts + year select) that
-//     stays reachable while scrolling instead of hiding in the sidebar.
-//   - Windowed pagination (1 … 4 5 6 … 210) right under the grid instead of
-//     rendering one button per page (the catalog has hundreds of pages).
-// Filters: reads ?cat= / ?year= / ?page= once on mount (nav/footer links are
-// plain <a>, so landing here always does a full load), listens to dm:search
-// from the header box, and keeps the URL in sync via history.replaceState.
+// Keep all cards in the static HTML and apply URL filters after hydration.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '@vercel/analytics';
 import { CATEGORY_LABEL } from '../lib/categories.js';
 import { normalizeText, stripMarks } from '../lib/search.js';
-import { PER_PAGE, pageItems, pageHref } from '../lib/paging.js';
+import { PER_PAGE } from '../lib/paging.js';
+import Pagination from './Pagination.jsx';
 import MovieCard from './MovieCard.jsx';
 
-const CATS = ['all', 'action', 'horror', 'anime', 'serie', 'drama'];
+const CATS = ['all', ...Object.keys(CATEGORY_LABEL)];
 const fmt = (n) => n.toLocaleString('en-US');
 
 export default function HomeGrid({ entries }) {
@@ -103,7 +94,8 @@ export default function HomeGrid({ entries }) {
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
     const cur = Math.min(page, totalPages);
-    const visible = new Set(filtered.slice((cur - 1) * PER_PAGE, cur * PER_PAGE).map((m) => m.id));
+    const currentItems = filtered.slice((cur - 1) * PER_PAGE, cur * PER_PAGE);
+    const visible = new Set(currentItems);
     // Pagination renders real links (crawlable, shareable, works without JS) for
     // the unfiltered catalog; a filter/search can only page client-side.
     const plain = !q.trim() && cat === 'all' && !year;
@@ -127,10 +119,6 @@ export default function HomeGrid({ entries }) {
         window.dispatchEvent(new CustomEvent('dm:search', { detail: '' }));
         scrollToBar();
     };
-    // "Nothing matched" suggestions: the newest live titles (data order is
-    // oldest → newest), minus whatever is already on screen.
-    const fallbackPicks = useMemo(() => [...entries].slice(-6).reverse(), [entries]);
-
     return (
         <div className="catalog-wrap">
             <div className="filter-bar" ref={barRef}>
@@ -164,12 +152,8 @@ export default function HomeGrid({ entries }) {
                         className="random-btn"
                         title="ສຸ່ມໜັງ (สุ่มหนัง)"
                         onClick={() => {
-                            // Pick from the cards that are currently visible, so the
-                            // random pick respects the active search / category / year.
-                            const ids = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-                            const pool = ids.length ? ids : filtered;
-                            if (!pool.length) return;
-                            const pick = pool[Math.floor(Math.random() * pool.length)];
+                            if (!currentItems.length) return;
+                            const pick = currentItems[Math.floor(Math.random() * currentItems.length)];
                             window.location.href = `/movie/${pick.slug}/`;
                         }}
                     >
@@ -190,7 +174,7 @@ export default function HomeGrid({ entries }) {
                     </button>
                     <p className="ge-suggest-title">ໜັງແນະນຳ ລອງເບິ່ງ (หนังแนะนำ ลองดู)</p>
                     <div className="rel-grid">
-                        {fallbackPicks.map((m) => (
+                        {entries.slice(-6).reverse().map((m) => (
                             <a key={m.id} className="rel-card" href={`/movie/${m.slug}/`}>
                                 <img src={m.poster} alt={m.title} width={252} height={378} loading="lazy" />
                                 <span>{m.title}</span>
@@ -201,72 +185,12 @@ export default function HomeGrid({ entries }) {
             ) : (
                 <div className="movie-grid" id="grid">
                     {entries.map((m) => (
-                        <MovieCard key={m.id} m={m} hidden={!visible.has(m.id)} />
+                        <MovieCard key={m.id} m={m} hidden={!visible.has(m)} />
                     ))}
                 </div>
             )}
 
-            <div id="pagination">
-                {totalPages > 1 && (
-                    <>
-                        {plain ? (
-                            <a
-                                href={pageHref(cur - 1)}
-                                aria-label="ໜ້າກ່ອນ (หน้าก่อน)"
-                                className={cur === 1 ? 'off' : ''}
-                                aria-disabled={cur === 1 ? 'true' : undefined}
-                            >
-                                ‹
-                            </a>
-                        ) : (
-                            <button
-                                aria-label="ໜ້າກ່ອນ (หน้าก่อน)"
-                                disabled={cur === 1}
-                                onClick={() => cur > 1 && goPage(cur - 1)}
-                            >
-                                ‹
-                            </button>
-                        )}
-                        {pageItems(cur, totalPages).map((it, i) =>
-                            it === '…' ? (
-                                <span key={`d${i}`} className="dots">…</span>
-                            ) : plain ? (
-                                <a
-                                    key={it}
-                                    className={it === cur ? 'cur' : ''}
-                                    href={pageHref(it)}
-                                    aria-current={it === cur ? 'page' : undefined}
-                                >
-                                    {it}
-                                </a>
-                            ) : (
-                                <button key={it} className={it === cur ? 'cur' : ''} onClick={() => goPage(it)}>
-                                    {it}
-                                </button>
-                            ),
-                        )}
-                        {plain ? (
-                            <a
-                                href={pageHref(cur + 1)}
-                                aria-label="ໜ້າຕໍ່ໄປ (หน้าต่อไป)"
-                                className={cur === totalPages ? 'off' : ''}
-                                aria-disabled={cur === totalPages ? 'true' : undefined}
-                            >
-                                ›
-                            </a>
-                        ) : (
-                            <button
-                                aria-label="ໜ້າຕໍ່ໄປ (หน้าต่อไป)"
-                                disabled={cur === totalPages}
-                                onClick={() => cur < totalPages && goPage(cur + 1)}
-                            >
-                                ›
-                            </button>
-                        )}
-                        <span className="page-note">ໜ້າ {cur}/{totalPages}</span>
-                    </>
-                )}
-            </div>
+            <Pagination current={cur} total={totalPages} onPage={plain ? undefined : goPage} />
         </div>
     );
 }

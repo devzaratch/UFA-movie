@@ -1,5 +1,17 @@
 // One-off verification of the exported site in out/ (UTF-8 safe).
-import { readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
+import { movieDatabase } from '../src/data/movies.js';
+import { slugify } from '../src/lib/slug.js';
+import { DUPLICATE_TO_CANONICAL } from '../src/data/duplicates.js';
+import { DEAD_IDS } from '../src/data/dead-links.js';
+import { categoryPages } from '../src/lib/category-pages.js';
+import { catalogEntries } from '../src/lib/catalog.js';
+import { PER_PAGE } from '../src/lib/paging.js';
+import { categoryOf } from '../src/lib/category.js';
+import { LOCAL_POSTERS } from '../src/data/posters-local.js';
+import { STICKY_AD } from '../src/data/ads.js';
+import { ratingOf } from '../src/lib/rating.js';
+import { RATINGS } from '../src/data/ratings.js';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const OUT = 'out';
@@ -7,15 +19,11 @@ const OUT = 'out';
 const home = readFileSync(join(OUT, 'index.html'), 'utf8');
 const sitemap = readFileSync(join(OUT, 'sitemap.xml'), 'utf8');
 
-// The homepage hides dead-link titles (see scripts/check-links.mjs).
-let deadCount = 0;
-try { deadCount = (await import('../src/data/dead-links.js')).DEAD_IDS.size; } catch {}
-
 const checkHome = {
     cards: (home.match(/card-title/g) || []).length,
     hiddenCards: (home.match(/card-hide/g) || []).length,
     sliderLinks: (home.match(/top-slider/g) || []).length,
-    deadLinkTitles: deadCount,
+    deadLinkTitles: DEAD_IDS.size,
 };
 
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
@@ -24,10 +32,6 @@ const movieUrls = urls.filter(u => u.includes('/movie/'));
 // Sample pages are picked from the data (not the sitemap): dead links are
 // deliberately absent from the sitemap but their pages still exist on disk.
 const SITE = 'https://boengnang.vercel.app';
-const { movieDatabase } = await import('../src/data/movies.js');
-const { slugify } = await import('../src/lib/slug.js');
-const { DUPLICATE_TO_CANONICAL } = await import('../src/data/duplicates.js');
-const { DEAD_IDS } = await import('../src/data/dead-links.js');
 const sampleOf = (pred) => {
     const m = movieDatabase.find(pred);
     return m ? `${SITE}/movie/${slugify(m.id, m.title)}/` : null;
@@ -70,15 +74,12 @@ const ldGraph = (html) => [...html.matchAll(/<script type="application\/ld\+json
     .map((m) => { try { return JSON.parse(m[1]); } catch { return null; } })
     .filter(Boolean);
 
-const homeHtml = readPage('index.html');
-const { categoryPages } = await import('../src/lib/category-pages.js');
-const { catalogEntries } = await import('../src/lib/catalog.js');
 for (const [slug, { category, heading }] of Object.entries(categoryPages)) {
     const path = `/category/${slug}/`;
     const html = readPage(`category/${slug}/index.html`);
     const expected = catalogEntries.filter((movie) => movie.category === category);
     const cards = [...html.matchAll(/<a class="card" href="([^"]+)" data-cat="([^"]+)"/g)];
-    if (!homeHtml.includes(`href="${path}"`) || !urls.includes(SITE + path)
+    if (!home.includes(`href="${path}"`) || !urls.includes(SITE + path)
         || !html.includes(`rel="canonical" href="${SITE}${path}"`)
         || !html.includes('<html lang="lo"') || !html.includes(`<h1>${heading}</h1>`)
         || /<meta name="robots"[^>]*content="[^"]*noindex/i.test(html)
@@ -92,7 +93,7 @@ const notFound = readPage('404.html');
 // VideoObject only exists on live titles; homepage cards are alive-only, so
 // read a few of those card links and look for the VideoObject node.
 let videoObjectOnLiveTitle = false;
-const cardLinks = [...homeHtml.matchAll(/class="card[^"]*"\s+href="([^"]+)"/g)].map((m) => m[1]).slice(0, 20);
+const cardLinks = [...home.matchAll(/class="card[^"]*"\s+href="([^"]+)"/g)].map((m) => m[1]).slice(0, 20);
 for (const href of cardLinks) {
     const p = decodeURIComponent(href.replace(/^\/|\/$/g, ''));
     if (ldGraph(readPage(join(p, 'index.html'))).some((x) => x['@type'] === 'VideoObject')) {
@@ -107,25 +108,26 @@ const idOfUrl = (u) => {
     return m ? m[1] : null;
 };
 const sitemapDeadCount = movieUrls.filter((u) => DEAD_IDS.has(idOfUrl(u))).length;
-const expectedLive = movieDatabase.filter((m) => !DUPLICATE_TO_CANONICAL[m.id] && !DEAD_IDS.has(m.id)).length;
+const liveList = movieDatabase.filter(m => !DEAD_IDS.has(m.id) && !DUPLICATE_TO_CANONICAL[m.id]);
+const expectedLive = liveList.length;
 const deadSample = movieDatabase.find((m) => DEAD_IDS.has(m.id));
 const deadPage = deadSample ? readPage(join('movie', slugify(deadSample.id, deadSample.title), 'index.html')) : '';
 const liveSample = movieDatabase.find((m) => !DEAD_IDS.has(m.id));
 const livePage = liveSample ? readPage(join('movie', slugify(liveSample.id, liveSample.title), 'index.html')) : '';
 
 // ── Catalog ordering / static pagination (plan #4 item 2) ────────────────────
-const { PER_PAGE } = await import('../src/lib/paging.js');
+if (catalogEntries.some(m => 'url' in m || 'episodes' in m)) {
+    throw new Error('Playback data leaked into the homepage catalog');
+}
 const expectedPages = Math.ceil(expectedLive / PER_PAGE);
 const pageDirs = (() => { try { return readdirSync(join(OUT, 'page')).length; } catch { return 0; } })();
-const homeCardHrefs = [...homeHtml.matchAll(/class="card[^"]*"\s+href="([^"]+)"/g)].map((m) => m[1]);
-const newestTitle = movieDatabase.filter((m) => !DEAD_IDS.has(m.id) && !DUPLICATE_TO_CANONICAL[m.id]).at(-1);
+const homeCardHrefs = [...home.matchAll(/class="card[^"]*"\s+href="([^"]+)"/g)].map((m) => m[1]);
+const newestTitle = liveList.at(-1);
 const newestSlug = newestTitle ? `/movie/${slugify(newestTitle.id, newestTitle.title)}/` : null;
 const pageTwo = readPage(join('page', '2', 'index.html'));
 
 // ── Related variety (plan #4 item 4) ─────────────────────────────────────────
 const relHrefs = (html) => [...new Set([...html.matchAll(/class="rel-card"[^>]*href="([^"]+)"/g)].map((m) => m[1]))];
-const { categoryOf } = await import('../src/lib/category.js');
-const liveList = movieDatabase.filter((m) => !DEAD_IDS.has(m.id) && !DUPLICATE_TO_CANONICAL[m.id]);
 const oneCat = categoryOf(liveList.at(-1));
 const relSets = liveList
     .filter((m) => categoryOf(m) === oneCat)
@@ -140,7 +142,6 @@ const deadPagesStillSuggest = movieDatabase
     .every((m) => relHrefs(readPage(join('movie', slugify(m.id, m.title), 'index.html'))).length >= 6);
 
 // ── Build-time OG cards (plan #4 item 5) ─────────────────────────────────────
-const { LOCAL_POSTERS } = await import('../src/data/posters-local.js');
 const ogIds = Object.keys(LOCAL_POSTERS);
 const ogMissing = ogIds.filter((id) => !existsSync(join(OUT, 'og', `${id}.jpg`)));
 const isJpeg = (p) => {
@@ -155,8 +156,7 @@ const noPosterPage = noPosterSample
 const fallbackOgOk = !!noPosterSample && noPosterPage.includes('/og/default.jpg');
 
 // ── Mobile sticky ad + frequency cap (plan #4 item 8) ────────────────────────
-const { STICKY_AD } = await import('../src/data/ads.js');
-const stickySlotOnHome = homeHtml.includes('class="sticky-ad') && homeHtml.includes('sa-close');
+const stickySlotOnHome = home.includes('class="sticky-ad') && home.includes('sa-close');
 const capConfigured = STICKY_AD.maxPerDay > 0 && STICKY_AD.cooldownMinutes > 0 && STICKY_AD.dismissHours > 0;
 
 // ── Ops dashboard + worker uptime probe (plan #4 item 10) ────────────────────
@@ -167,23 +167,23 @@ const workerSource = (() => {
 
 const features = {
     // item #1 search: bundle contains the cross-script matcher and ?q= support
-    searchQParam: homeHtml.includes('search_used') || homeHtml.includes('q='),
+    searchQParam: home.includes('search_used') || home.includes('q='),
     // item #4 categories rebalanced (override file applied)
-    categoryOverrides: homeHtml.includes('category-overrides') || homeHtml.includes('data-cat="horror"'),
+    categoryOverrides: home.includes('category-overrides') || home.includes('data-cat="horror"'),
     // item #5 duplicates excluded from sitemap + homepage
     duplicatePagesExcluded: !movieUrls.some((u) => u.endsWith('-m900/')),
     // item #6 random button + 404 recommendations
-    randomButton: homeHtml.includes('random-btn'),
+    randomButton: home.includes('random-btn'),
     notFoundSuggestions: (notFound.match(/class="rel-card"/g) || []).length,
     // item #3 structured data
-    websiteSearchAction: ldGraph(homeHtml).some((x) => x['@type'] === 'WebSite'),
+    websiteSearchAction: ldGraph(home).some((x) => x['@type'] === 'WebSite'),
     videoObjectOnLiveTitle,
     // item #10
     privacyPage: readPage('privacy/index.html').length > 0,
     contactPage: readPage('contact/index.html').length > 0,
     adsTxt: readPage('ads.txt').length > 0,
     // item #2 local posters
-    localPostersOnHome: (homeHtml.match(/\/posters\//g) || []).length,
+    localPostersOnHome: (home.match(/\/posters\//g) || []).length,
     // plan #4 item 1: dead links out of the sitemap, pages noindexed, robots.txt valid
     deadExcludedFromSitemap: sitemapDeadCount === 0,
     sitemapMatchesLiveTitles: movieUrls.length === expectedLive,
@@ -192,7 +192,7 @@ const features = {
     robotsTxtSitemapSpacing: readPage('robots.txt').includes('Sitemap: http'),
     // plan #4 item 2: newest-first catalog + real /page/N/ pages
     newestFirstOnHome: !!newestSlug && homeCardHrefs[0] === newestSlug,
-    homepagePagerIsLinks: homeHtml.includes('href="/page/2/"'),
+    homepagePagerIsLinks: home.includes('href="/page/2/"'),
     staticPageCount: pageDirs === Math.max(0, expectedPages - 1),
     pageTwoHasCards: (pageTwo.match(/class="card/g) || []).length >= PER_PAGE,
     pageTwoRelLinks: /rel="prev" href="\/"/.test(pageTwo) && /rel="next" href="\/page\/3\/"/.test(pageTwo),
@@ -205,9 +205,9 @@ const features = {
         return !mm || !DEAD_IDS.has(mm.id);
     }),
     // plan #4 item 6: TMDB ratings are looked up through lib/rating.js
-    ratingFallbackWorks: (await import('../src/lib/rating.js')).ratingOf({ id: 'zzz', rating: 0 }) === 0,
-    ratingValueWorks: (await import('../src/lib/rating.js')).ratingOf({ id: 'zzz', rating: 7.9 }) === 7.9,
-    ratingsFilePresent: (await import('../src/data/ratings.js')).RATINGS !== undefined,
+    ratingFallbackWorks: ratingOf({ id: 'zzz', rating: 0 }) === 0,
+    ratingValueWorks: ratingOf({ id: 'zzz', rating: 7.9 }) === 7.9,
+    ratingsFilePresent: RATINGS !== undefined,
     // plan #4 item 5: every poster-backed title has a 1200×630 OG card in out/
     ogCardsGenerated: ogMissing.length === 0,
     ogDefaultGenerated: ogDefaultOk,

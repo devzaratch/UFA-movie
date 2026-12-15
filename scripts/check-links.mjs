@@ -16,25 +16,24 @@
 // Usage:
 //   node scripts/check-links.mjs            # incremental (uses cache)
 //   node scripts/check-links.mjs --fresh    # re-check everything
+import { WORKER_BASE } from '../src/data/site-info.js';
+import { movieDatabase } from '../src/data/movies.js';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE_FILE = join(ROOT, 'scripts', '.link-health-cache.json');
 const REPORT_FILE = join(ROOT, 'scripts', 'link-health-report.json');
 const DEAD_FILE = join(ROOT, 'src', 'data', 'dead-links.js');
 
-const STREAM_PROXY = 'https://boengnang-stream.phonthebtilavun25599.workers.dev/stream/';
+const STREAM_PROXY = WORKER_BASE + '/stream/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const CONCURRENCY = 24;
 const TIMEOUT_MS = 20000;
 const LAST_CHECK = new Date().toISOString();
 
 const fresh = process.argv.includes('--fresh');
-
-const { movieDatabase } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'movies.js')).href);
 
 const cache = existsSync(CACHE_FILE) && !fresh ? JSON.parse(readFileSync(CACHE_FILE, 'utf8')) : {};
 const now = Date.now();

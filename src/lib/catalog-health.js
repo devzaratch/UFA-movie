@@ -2,6 +2,7 @@
 // Imported by a server component only — the 3MB title DB never reaches the
 // browser bundle. All figures come from the same generated files the site
 // itself uses, so the dashboard cannot drift from what is actually published.
+import { liveMovies as live } from './catalog.js';
 import { movieDatabase } from '../data/movies.js';
 import { DEAD_IDS, LAST_CHECK } from '../data/dead-links.js';
 import { DUPLICATE_TO_CANONICAL } from '../data/duplicates.js';
@@ -12,9 +13,6 @@ import { yearOf } from './slug.js';
 import { ratingOf } from './rating.js';
 
 export function catalogHealth(builtAt = new Date().toISOString()) {
-    const live = movieDatabase.filter(
-        (m) => !DEAD_IDS.has(m.id) && !DUPLICATE_TO_CANONICAL[m.id],
-    );
     const deadInDb = movieDatabase.filter((m) => DEAD_IDS.has(m.id)).length;
     const dupsInDb = movieDatabase.filter((m) => DUPLICATE_TO_CANONICAL[m.id]).length;
 
@@ -27,7 +25,7 @@ export function catalogHealth(builtAt = new Date().toISOString()) {
     ).map(([key, count]) => ({ key, label: CATEGORY_LABEL[key] || key, count }))
         .sort((a, b) => b.count - a.count);
 
-    const years = live.map((m) => yearOf(m.title)).filter((y) => Number.isFinite(y));
+    const years = live.map((m) => yearOf(m.title)).filter(Boolean);
     const series = live.filter((m) => m.type === 'series');
     const episodes = series.reduce((n, m) => n + (m.episodes?.length || 0), 0);
 

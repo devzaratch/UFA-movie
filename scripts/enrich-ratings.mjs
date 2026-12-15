@@ -16,6 +16,9 @@
 //   npm run ratings -- --force      # re-check everything
 //   npm run ratings -- --limit 50   # quick test run
 //   npm run ratings -- --dry        # print matches, write nothing
+import { movieDatabase } from '../src/data/movies.js';
+import { DEAD_IDS } from '../src/data/dead-links.js';
+import { DUPLICATE_TO_CANONICAL } from '../src/data/duplicates.js';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -45,9 +48,6 @@ const fromEnvFile = (name) => {
 const TOKEN = process.env.TMDB_READ_TOKEN || fromEnvFile('TMDB_READ_TOKEN');
 const KEY = process.env.TMDB_API_KEY || fromEnvFile('TMDB_API_KEY');
 
-const { movieDatabase } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'movies.js')).href);
-const { DEAD_IDS } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'dead-links.js')).href);
-const { DUPLICATE_TO_CANONICAL } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'duplicates.js')).href);
 const existing = existsSync(OUT_FILE)
     ? (await import(pathToFileURL(OUT_FILE).href)).RATINGS || {}
     : {};

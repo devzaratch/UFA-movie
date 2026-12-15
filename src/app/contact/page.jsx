@@ -3,7 +3,6 @@
 // so no address is invented here.
 import Header from '../../components/Header.jsx';
 import Footer from '../../components/Footer.jsx';
-import BottomNav from '../../components/BottomNav.jsx';
 import { SITE_INFO } from '../../data/site-info.js';
 import { SITE } from '../sitemap.js';
 
@@ -73,7 +72,6 @@ export default function Contact() {
                 </p>
             </main>
             <Footer />
-            <BottomNav />
         </>
     );
 }

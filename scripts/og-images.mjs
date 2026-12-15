@@ -6,20 +6,16 @@
 // Usage: node scripts/og-images.mjs [--selftest]
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath, pathToFileURL } from 'url';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { movieDatabase } from '../src/data/movies.js';
+import { posterFor } from '../src/lib/posters.js';
+import { OG_SIZE, OG_DEFAULT } from '../src/lib/og.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ROOT = path.join(__dirname, '..');
-const PUBLIC = path.join(ROOT, 'public');
+const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const OG_DIR = path.join(PUBLIC, 'og');
-const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 
-const { movieDatabase } = await load('src/data/movies.js');
-const { posterFor } = await load('src/lib/posters.js');
-const { OG_SIZE, OG_DEFAULT } = await load('src/lib/og.js');
-
-async function defaultCard(sharp) {
+async function defaultCard() {
     const { w, h } = OG_SIZE;
     // SVG text is rendered by libvips/fontconfig — keeps the fallback card
     // on-brand without adding a font or canvas dependency.
@@ -36,7 +32,6 @@ async function defaultCard(sharp) {
 }
 
 async function main() {
-    const { default: sharp } = await import('sharp');
     fs.mkdirSync(OG_DIR, { recursive: true });
 
     // ogFor() maps every id with a local poster to /og/<id>.jpg, including
@@ -57,13 +52,12 @@ async function main() {
             done++;
         } catch { skipped++; }
     }
-    await defaultCard(sharp);
+    await defaultCard();
     console.log(`OG cards: ${done} made, ${skipped} skipped (poster missing), ${OG_DEFAULT} written`);
 }
 
 const args = process.argv.slice(2);
 if (args.includes('--selftest')) {
-    const { default: sharp } = await import('sharp');
     const meta = await sharp({ create: { width: OG_SIZE.w, height: OG_SIZE.h, channels: 3, background: '#000' } }).metadata();
     console.log('OG_SIZE:', JSON.stringify(OG_SIZE), 'sharp:', meta.width + 'x' + meta.height, 'default:', OG_DEFAULT);
     process.exit(0);

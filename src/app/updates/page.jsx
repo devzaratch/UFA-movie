@@ -1,6 +1,5 @@
 import Header from '../../components/Header.jsx';
 import Footer from '../../components/Footer.jsx';
-import BottomNav from '../../components/BottomNav.jsx';
 import { movieDatabase } from '../../data/movies.js';
 import { DEAD_IDS } from '../../data/dead-links.js';
 import recorded from '../../data/catalog-updates.json';
@@ -25,5 +24,5 @@ export default function UpdatesPage() {
                 })}</ul> : <p>ຍັງບໍ່ມີລາຍການອັບເດດ</p>}
             </section>;
         })}
-    </main><Footer /><BottomNav /></>;
+    </main><Footer /></>;
 }

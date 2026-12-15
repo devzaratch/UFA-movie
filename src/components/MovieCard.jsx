@@ -2,10 +2,10 @@
 // (HomeGrid) and the static /page/N/ pages so the two can never drift apart.
 // Markup stays identical to the original card: verify-build counts .card-title.
 import { CATEGORY_LABEL } from '../lib/categories.js';
-import { ratingOf } from '../lib/rating.js';
+import { ratingLabel } from '../lib/rating.js';
 
 export default function MovieCard({ m, hidden = false }) {
-    const rating = ratingOf(m);
+    const rating = ratingLabel(m);
     return (
         <a
             className={`card${hidden ? ' card-hide' : ''}`}
@@ -21,7 +21,7 @@ export default function MovieCard({ m, hidden = false }) {
                 loading="lazy"
             />
             <div className="rating-bar">
-                {rating ? `ເບິ່ງໜັງອອນໄລນ໌ IMDb: ${rating.toFixed(1)}` : CATEGORY_LABEL[m.category] || ''}
+                {rating || CATEGORY_LABEL[m.category] || ''}
             </div>
             <div className="card-title">{m.title}</div>
         </a>

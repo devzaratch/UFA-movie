@@ -4,9 +4,11 @@
 //
 // Output: src/data/posters-local.js  →  LOCAL_POSTERS = { id: '/posters/<id>.jpg' }
 // Usage:  node scripts/mirror-posters.mjs [--fresh]
-import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, readdirSync } from 'node:fs';
+import { movieDatabase } from '../src/data/movies.js';
+import { DEAD_IDS } from '../src/data/dead-links.js';
+import { writeFileSync, existsSync, mkdirSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'posters');
@@ -16,9 +18,6 @@ const fresh = process.argv.includes('--fresh');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const CONCURRENCY = 20;
 const TIMEOUT_MS = 20000;
-
-const { movieDatabase } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'movies.js')).href);
-const { DEAD_IDS } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'dead-links.js')).href);
 
 mkdirSync(OUT_DIR, { recursive: true });
 

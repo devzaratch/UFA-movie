@@ -5,7 +5,7 @@
 // (bottom nav ≤ 5 รายการ, touch target ≥ 44px, deep link ได้ทุกรายการ)
 // รายการที่เปิดหน้าใหม่เป็น <a> ปกติ (server-rendered, crawlable เช่นเดิม)
 // รายการຄົ້ນຫາเป็นปุ่มที่เลื่อนขึ้นบนและโฟกัสช่องຄົ້ນຫາแทน
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const ITEMS = [
     { label: 'ໜ້າທຳອິດ', icon: 'fa-house', href: '/' },
@@ -17,7 +17,6 @@ const ITEMS = [
 
 export default function BottomNav() {
     const [activeIdx, setActiveIdx] = useState(0);
-    const searchRef = useRef(null);
 
     // ตั้งแท็บที่ใช้งานอยู่จาก path ปัจจุบัน (ไม่มี client router)
     useEffect(() => {
@@ -32,7 +31,7 @@ export default function BottomNav() {
 
     const goSearch = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        const input = searchRef.current || document.getElementById('search');
+        const input = document.getElementById('search');
         if (input) {
             input.focus();
             input.select && input.select();
@@ -43,29 +42,20 @@ export default function BottomNav() {
         <nav className="bottom-nav" aria-label="นำทางหลัก (มือถือ)">
             {ITEMS.map((item, i) => {
                 const active = activeIdx === i;
-                if (item.href) {
-                    return (
-                        <a
-                            key={item.label}
-                            href={item.href}
-                            className={`bn-item${active ? ' active' : ''}`}
-                            aria-current={active ? 'page' : undefined}
-                        >
-                            <i className={`fas ${item.icon} bn-icon`} aria-hidden="true"></i>
-                            <span className="bn-label">{item.label}</span>
-                        </a>
-                    );
-                }
-                return (
-                    <button
-                        key={item.label}
-                        className={`bn-item${active ? ' active' : ''} bn-search`}
-                        ref={searchRef}
-                        onClick={goSearch}
-                        aria-label="ຄົ້ນຫາ"
-                    >
+                const content = (
+                    <>
                         <i className={`fas ${item.icon} bn-icon`} aria-hidden="true"></i>
                         <span className="bn-label">{item.label}</span>
+                    </>
+                );
+                return item.href ? (
+                    <a key={item.label} href={item.href} className={active ? 'bn-item active' : 'bn-item'}
+                        aria-current={active ? 'page' : undefined}>
+                        {content}
+                    </a>
+                ) : (
+                    <button key={item.label} className="bn-item bn-search" onClick={goSearch} aria-label="ຄົ້ນຫາ">
+                        {content}
                     </button>
                 );
             })}

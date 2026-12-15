@@ -1,12 +1,13 @@
 // Per-title player page: /movie/<slug>/ — one static page per entry, generated at build time.
 import Header from '../../../components/Header.jsx';
+import Sidebar from '../../../components/Sidebar.jsx';
 import Footer from '../../../components/Footer.jsx';
 import Player from '../../../components/Player.jsx';
 import { movieDatabase } from '../../../data/movies.js';
 import { DEAD_IDS } from '../../../data/dead-links.js';
 import { DUPLICATE_TO_CANONICAL } from '../../../data/duplicates.js';
 import { slugify } from '../../../lib/slug.js';
-import { posterFor, microPosterFor } from '../../../lib/posters.js';
+import { posterFor } from '../../../lib/posters.js';
 import { CATEGORY_LABEL } from '../../../lib/categories.js';
 import { ogFor } from '../../../lib/og.js';
 import { categoryOf } from '../../../lib/category.js';
@@ -16,37 +17,26 @@ import { SITE } from '../../sitemap.js';
 import AdBanner from '../../../components/AdBanner.jsx';
 import ShareRow from '../../../components/ShareRow.jsx';
 import ReportButton from '../../../components/ReportButton.jsx';
-import BottomNav from '../../../components/BottomNav.jsx';
-import Link from 'next/link';
+import { notFound } from 'next/navigation';
 
-// Robust slug lookup. Preferred: exact string match (with decode/encode/NFC
-// variants, since the static-export segment may arrive percent-encoded or in a
-// different unicode form). Fallback that always works: the slug always ends in
-// the entry id (`-m<n>` / `-s<n>`), so match on the id suffix.
+const bySlug = new Map(movieDatabase.map(m => [slugify(m.id, m.title), m]));
+const byId = new Map(movieDatabase.map(m => [m.id, m]));
+
 function findMovie(rawSlug) {
     if (!rawSlug) return null;
     const variants = new Set([rawSlug]);
     try { variants.add(decodeURIComponent(rawSlug)); } catch {}
     try { variants.add(encodeURI(rawSlug)); } catch {}
-    for (const v of [...variants]) {
-        variants.add(v.normalize('NFC'));
+    for (const value of [...variants]) variants.add(value.normalize('NFC'));
+    for (const value of variants) {
+        if (bySlug.has(value)) return bySlug.get(value);
     }
-    for (const v of variants) {
-        const found = movieDatabase.find((x) => slugify(x.id, x.title) === v);
-        if (found) return found;
-    }
-    // Last resort: `-<id>` suffix match — slugify always appends the id
-    const suffix = rawSlug.match(/-([ms]\d+)$/);
-    if (suffix) {
-        const byId = movieDatabase.find((x) => x.id === suffix[1]);
-        if (byId) return byId;
-    }
-    return null;
+    // Old links may retain a previous title but still have a stable ID suffix.
+    return byId.get(rawSlug.match(/-([ms]\d+)$/)?.[1]) ?? null;
 }
 
-// Every entry gets its own static page
 export function generateStaticParams() {
-    return movieDatabase.map((m) => ({ slug: slugify(m.id, m.title) }));
+    return Array.from(bySlug.keys(), slug => ({ slug }));
 }
 
 function searchCopy(m) {
@@ -65,18 +55,11 @@ function searchCopy(m) {
 }
 
 export async function generateMetadata({ params }) {
-    const m = findMovie(params.slug);
+    const m = findMovie((await params).slug);
     if (!m) return { title: 'BOENGNANG' };
     const { title, description } = searchCopy(m);
-    const slug = slugify(m.id, m.title);
-    // Duplicate entries (same title as another entry) point their canonical at
-    // the main page so Google indexes one URL per film — plan item #5.
-    const canonId = DUPLICATE_TO_CANONICAL[m.id];
-    const canon = canonId ? movieDatabase.find((x) => x.id === canonId) : null;
-    const canonicalUrl = canon ? `${SITE}/movie/${slugify(canon.id, canon.title)}/` : `${SITE}/movie/${slug}/`;
-    // Dead links stay online as a fallback landing page, but they carry no stream:
-    // keep them out of the index (they are also excluded from the sitemap) so the
-    // crawl budget goes to titles that actually play.
+    const canonical = byId.get(DUPLICATE_TO_CANONICAL[m.id]) ?? m;
+    const canonicalUrl = `${SITE}/movie/${slugify(canonical.id, canonical.title)}/`;
     const dead = DEAD_IDS.has(m.id);
     return {
         title,
@@ -93,29 +76,18 @@ export async function generateMetadata({ params }) {
     };
 }
 
-export default function MoviePage({ params }) {
-    const m = findMovie(params.slug);
+export default async function MoviePage({ params }) {
+    const m = findMovie((await params).slug);
 
-    if (!m) {
-        return (
-            <>
-                <PlayHeader />
-                <main style={{ textAlign: 'center', padding: '100px 20px' }}>
-                    <h1>ບໍ່ພົບຂໍ້ມູນໜັງ (ไม่พบข้อมูลหนัง)</h1>
-                    <Link href="/" style={{ color: 'var(--gold)' }}>ກັບໜ້າຫລັກ</Link>
-                </main>
-                <Footer />
-            </>
-        );
-    }
+    if (!m) notFound();
 
     const { description } = searchCopy(m);
     const mcat = categoryOf(m);
     const categoryUrl = `/category/${mcat === 'serie' ? 'series' : mcat}/`;
     const catLabel = CATEGORY_LABEL[mcat] || mcat;
-    // Same-title duplicate → link the visitor to the main page (plan item #5).
-    const canonId = DUPLICATE_TO_CANONICAL[m.id];
-    const canonMovie = canonId ? movieDatabase.find((x) => x.id === canonId) : null;
+    const canonMovie = byId.get(DUPLICATE_TO_CANONICAL[m.id]);
+    const moviePath = `/movie/${slugify(m.id, m.title)}/`;
+    const movieUrl = SITE + moviePath;
     // JSON-LD needs absolute urls (local posters are stored as "/posters/x.webp").
     const abs = (u) => (/^https?:\/\//i.test(u || '') ? u : `${SITE}${u || ''}`);
     const schema = {
@@ -124,33 +96,27 @@ export default function MoviePage({ params }) {
         "name": m.title,
         "image": abs(posterFor(m)),
         "description": description,
-        "url": `${SITE}/movie/${slugify(m.id, m.title)}/`,
+        "url": movieUrl,
     };
-    // VideoObject (plan item #3): makes the page eligible for video rich
-    // results. contentUrl points at the same stream the player uses.
-    // Dead titles are skipped on purpose — a 404 video would get the rich
-    // result stripped by Google.
-    const streamUrl = m.type === 'series'
-        ? (m.episodes && m.episodes[0] && m.episodes[0].url)
-        : m.url;
+    const streamUrl = m.type === 'series' ? m.episodes?.[0]?.url : m.url;
     const yearMatch = m.title.match(/\((\d{4})\)/);
     const videoSchema = (!DEAD_IDS.has(m.id) && streamUrl) ? {
         "@context": "https://schema.org",
         "@type": "VideoObject",
         "name": `${m.title} (${m.quality || 'HD'})`,
         "description": description,
-        "thumbnailUrl": [abs(posterFor(m))],
+        "thumbnailUrl": [schema.image],
         "uploadDate": `${yearMatch ? yearMatch[1] : '2025'}-01-01T00:00:00+07:00`,
         "contentUrl": streamUrl,
-        "embedUrl": `${SITE}/movie/${slugify(m.id, m.title)}/`,
+        "embedUrl": movieUrl,
         "inLanguage": ["th", "lo"],
         "isFamilyFriendly": m.category !== 'horror',
         "potentialAction": {
             "@type": "WatchAction",
-            "target": `${SITE}/movie/${slugify(m.id, m.title)}/`,
+            "target": movieUrl,
         },
         ...(m.type === 'series'
-            ? { "duration": `PT${Math.max(1, (m.episodes || []).length)}H` }
+            ? { "duration": `PT${Math.max(1, m.episodes?.length || 0)}H` }
             : {}),
     } : null;
     // Only real IMDb-style ratings (entry value or TMDB enrichment) get an
@@ -187,7 +153,7 @@ export default function MoviePage({ params }) {
             <main>
                 {/* title bar: title left, breadcrumb right (server-side crawlable) */}
                 <div className="title-bar">
-                    <a className="tb-title" href={`/movie/${slugify(m.id, m.title)}/`}>{m.title}</a>
+                    <a className="tb-title" href={moviePath}>{m.title}</a>
                     <span className="crumbs">
                         <a href="/">หน้าแรก</a> &gt; <a href={categoryUrl}>ดูหนังออนไลน์</a> &gt; <a href={categoryUrl}>{catLabel}</a> &gt; {m.quality || 'HD'}
                     </span>
@@ -228,35 +194,12 @@ export default function MoviePage({ params }) {
                         <AdBanner />
                     </div>
 
-                    <aside className="movie-side">
-                        <div className="side-box">
-                            <div className="side-title">ໝວດໝູ່ (หมวดหมู่)</div>
-                            <ul className="side-list">
-                                <li><a href="/">ທັງໝົດ (ทั้งหมด)</a></li>
-                                <li><a href="/category/action/">ແອັກຊັນ (Action)</a></li>
-                                <li><a href="/category/horror/">ໜັງຜີ (Horror)</a></li>
-                                <li><a href="/category/anime/">ອານິເມະ (Anime)</a></li>
-                                <li><a href="/category/series/">ຊີລີ້ (Series)</a></li>
-                                <li><a href="/category/drama/">ດຣາມ່າ (Drama)</a></li>
-                            </ul>
-                        </div>
-                        <div className="side-box">
-                            <div className="side-title">ໜັງທີ່ກ່ຽວຂ້ອງ (หนังแนะนำ)</div>
-                            <ul className="side-list">
-                                {related.slice(0, 6).map((r) => (
-                                    <li key={r.id}>
-                                        <a href={`/movie/${r.slug}/`}>
-                                            <img src={microPosterFor(r)} alt={r.title} width={36} height={54} loading="lazy" /> <span>{r.title}</span>
-                                        </a>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                        <a className="side-promo" href="https://ufasboclubauto.com/register" target="_blank" rel="noreferrer">
-                            ສະໝັກສະມາຊິກ (สมัครสมาชิก)
-                            <span>ຮັບໜັງຄົມຊັດ HD ພາກໄທ ເຕັມເລື່ອງ ທຸກຮູບແບບ</span>
-                        </a>
-                    </aside>
+                    <Sidebar
+                        movies={related.slice(0, 6)}
+                        title="ໜັງທີ່ກ່ຽວຂ້ອງ (หนังแนะนำ)"
+                        promoUrl="https://ufasboclubauto.com/register"
+                        categoriesFirst
+                    />
                 </div>
             </main>
 
@@ -277,23 +220,11 @@ export default function MoviePage({ params }) {
             </section>
 
             <Footer />
-            <BottomNav />
 
-            {/* JSON-LD for AI/structured search */}
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-            />
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
-            />
-            {videoSchema && (
-                <script
-                    type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: JSON.stringify(videoSchema) }}
-                />
-            )}
+            {[schema, breadcrumbSchema, videoSchema].filter(Boolean).map(item => (
+                <script key={item['@type']} type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }} />
+            ))}
         </>
     );
 }

@@ -1,6 +1,5 @@
 import Header from '../../../components/Header.jsx';
 import Footer from '../../../components/Footer.jsx';
-import BottomNav from '../../../components/BottomNav.jsx';
 import MovieCard from '../../../components/MovieCard.jsx';
 import { catalogEntries } from '../../../lib/catalog.js';
 import { categoryPages } from '../../../lib/category-pages.js';
@@ -40,7 +39,6 @@ export default async function CategoryPage({ params }) {
                 </div>
             </main>
             <Footer />
-            <BottomNav />
         </>
     );
 }

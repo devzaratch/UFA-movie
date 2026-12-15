@@ -1,26 +1,22 @@
 // Data validator (plan item #2): catches mistakes in the 3MB movies.js before
 // they reach Vercel. Errors exit 1 (blocking); warnings only report.
 // Usage: node scripts/validate-data.mjs [--strict]   (--strict fails on warnings)
-import { pathToFileURL, fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
+import { movieDatabase } from '../src/data/movies.js';
 import { normalizeText, stripMarks } from '../src/lib/search.js';
 
 const strict = process.argv.includes('--strict');
 const CATS = new Set(['action', 'horror', 'anime', 'serie', 'drama']);
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { movieDatabase } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'movies.js')).href);
-
 const errors = [];
 const warnings = [];
-const ids = new Map();
+const ids = new Set();
 
 for (const m of movieDatabase) {
     const where = m.id || '(no id)';
 
     if (!/^[ms]\d+$/.test(where)) errors.push(`${where}: id must be m<n> or s<n>`);
     if (ids.has(where)) errors.push(`${where}: duplicate id (also used by another entry)`);
-    ids.set(where, true);
+    ids.add(where);
 
     if (!CATS.has(m.category)) errors.push(`${where}: category "${m.category}" not in ${[...CATS].join('|')}`);
     if (!m.title) errors.push(`${where}: missing title`);

@@ -3,7 +3,6 @@
 // not a landing page. Fully static; the only runtime request is GET /ping.
 import Header from '../../components/Header.jsx';
 import Footer from '../../components/Footer.jsx';
-import BottomNav from '../../components/BottomNav.jsx';
 import UptimeMonitor from '../../components/UptimeMonitor.jsx';
 import { catalogHealth } from '../../lib/catalog-health.js';
 
@@ -85,7 +84,6 @@ export default function Ops() {
                 </ul>
             </main>
             <Footer />
-            <BottomNav />
         </>
     );
 }
