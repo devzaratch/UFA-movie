@@ -1,0 +1,113 @@
+name: Check BOENGNANG production playback
+on:
+  push:
+    branches: [codex/production-playback-16e3919]
+permissions: {}
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Prepare browser
+        working-directory: ${{ runner.temp }}
+        run: npm install --no-save playwright@1.56.1
+      - name: Test live catalog and playback
+        working-directory: ${{ runner.temp }}
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          import assert from 'node:assert/strict';
+          const site = 'https://boengnang.vercel.app';
+          const browser = await chromium.launch({ channel: 'chrome' });
+          const note = message => console.log('::notice::' + message);
+          async function test(name, fn) {
+            const page = await browser.newPage();
+            page.setDefaultTimeout(20000);
+            const issues = new Set();
+            page.on('response', r => {
+              if (r.status() >= 400) issues.add(new URL(r.url()).hostname + ' ' + r.status());
+            });
+            page.on('requestfailed', r => {
+              if (r.failure().errorText !== 'net::ERR_ABORTED') issues.add(new URL(r.url()).hostname + ' ' + r.failure().errorText);
+            });
+            page.on('pageerror', e => issues.add(e.message.slice(0,90)));
+            try {
+              await fn(page);
+              note(name + ' passed');
+            } catch(e) {
+              const state = await page.evaluate(() => Array.from(document.querySelectorAll('video'),v=>[v.currentTime,v.duration,v.readyState,v.paused,v.videoWidth,v.error?.code])).catch(()=>[]);
+              console.log('::error::' + name + ' ' + e.message.split('\n')[0] + ' ' + JSON.stringify(state) + ' ' + [...issues].slice(0,7).join(', '));
+              process.exitCode = 1;
+            } finally { await page.close(); }
+          }
+          async function open(page,path) {
+            const res = await page.goto(site + path, {waitUntil:'domcontentloaded',timeout:40000});
+            assert.equal(res.status(),200);
+          }
+          for(let i=0;i<25;i++){
+            const html=await (await fetch(site+'/')).text();
+            if(html.includes('<nav id="pagination"'))break;
+            if(i===24)throw Error('New catalog not live');
+            await new Promise(resolve=>setTimeout(resolve,12000));
+          }
+          await test('catalog',async page=>{
+            await open(page,'/');
+            await page.locator('nav#pagination a[href="/page/2/"]').first().waitFor();
+            assert.equal(await page.locator('.card:visible').count(),24);
+            await page.locator('.mood-picker button').first().click();
+            await page.locator('.mood-picker a').first().waitFor();
+            assert.equal(await page.locator('.mood-picker a').count(),3);
+            await page.locator('#search').fill('Scream 7');
+            await page.locator('#search').press('Enter');
+            await page.waitForFunction(()=>document.querySelectorAll('#grid .card:not(.card-hide)').length===1);
+            await open(page,'/?cat=horror');
+            await page.locator('#pagination').getByRole('button',{name:'2',exact:true}).click();
+            await page.waitForURL(/page=2/);
+            await open(page,'/page/2/');
+            assert.equal(await page.locator('.card').count(),24);
+            await open(page,'/updates/');
+            assert.equal(await page.locator('main h2').count(),3);
+            for(const slug of ['action','horror','anime','series','drama']){
+              await open(page,'/category/'+slug+'/');
+              assert.ok(await page.locator('main .card').count());
+            }
+            assert.ok((await page.request.get(site+'/sitemap.xml')).ok());
+          });
+          async function watch(page,name) {
+            const video = page.locator('.artplayer-app video');
+            await video.waitFor({state:'attached'});
+            await page.waitForFunction(()=> {
+              const v=document.querySelector('.artplayer-app video');
+              return v && !v.paused && v.videoWidth>0 && v.currentTime>0 && v.duration>60;
+            },null,{timeout:30000});
+            const [time,frames] = await video.evaluate(v=>[v.currentTime,v.getVideoPlaybackQuality().totalVideoFrames]);
+            await page.waitForFunction(([t,f])=>{
+              const v=document.querySelector('.artplayer-app video');
+              return v.currentTime>=t+5 && v.getVideoPlaybackQuality().totalVideoFrames>f+20;
+            },[time,frames],{timeout:25000});
+            note(name+' '+await video.evaluate(v=>[v.videoWidth+'x'+v.videoHeight,Math.floor(v.currentTime)+'s',v.getVideoPlaybackQuality().totalVideoFrames+' frames'].join(' ')));
+            return video.evaluate(v=>v.currentSrc);
+          }
+          for(const [id,episodes] of [['m405',0],['s3215',12],['s3330',6]]){
+            await test(id,async page=>{
+              await open(page,'/');
+              const href=await page.locator('#grid a[href$="-'+id+'/"]').getAttribute('href');
+              await open(page,href);
+              assert.equal(await page.locator('.ep-btn').count(),episodes);
+              for(let i=0;i<2;i++){
+                await page.locator('#skipBtn:enabled').click();
+              }
+              await page.locator('#adLayer').waitFor({state:'detached'});
+              const first=await watch(page,id+' first');
+              if(episodes){
+                await page.locator('.ep-btn').nth(1).click();
+                await page.waitForFunction(src=>{
+                  const v=document.querySelector('.artplayer-app video');
+                  return v.currentSrc && v.currentSrc!==src && document.querySelectorAll('.ep-btn')[1].classList.contains('active');
+                },first);
+                await watch(page,id+' second');
+              }
+            });
+          }
+          await browser.close();
+          JS
