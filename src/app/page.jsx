@@ -9,7 +9,7 @@ import { catalogEntries as entries } from '../lib/catalog.js';
 import { SITE } from './sitemap.js';
 
 export const metadata = {
-    alternates: { canonical: '/' },
+    alternates: { canonical: `${SITE}/` },
     verification: { google: '2aw9YTOL8m6f6hakm8qqdfSDG3NtpX_1ve0CvkCljn4' },
 };
 
@@ -62,6 +62,7 @@ export default function HomePage() {
                             <h1>ເບິ່ງໜັງອອນໄລນ໌ກັບ BOENGNANG</h1>
                             <p>ເລືອກໜັງຈາກໂປສເຕີ ຫຼື ພິມຊື່ເລື່ອງໃນຊ່ອງຄົ້ນຫາ. ຖ້າຢາກເບິ່ງໜັງ HD ໃຫ້ຊອກຫາປ້າຍ HD ຢູ່ເທິງໂປສເຕີ.</p>
                             <p>ມັກເລື່ອງລຶກລັບຊວນຂົນລຸກ? ເລືອກ <a href="/category/horror/">ເບິ່ງໜັງຜີອອນໄລນ໌</a> ຫຼື ເຂົ້າໄປ <a href="/category/series/">ເບິ່ງຊີຣີອອນໄລນ໌</a> ເພື່ອເລືອກເບິ່ງເປັນຕອນ.</p>
+                            <p>ຖ້າມັກສາກໄລ່ລ່າ ລອງເບິ່ງ <a href="/category/action/">ໜັງແອັກຊັນ</a>. ມື້ທີ່ຢາກປ່ຽນບັນຍາກາດ ມີທັງ <a href="/category/anime/">ກາຕູນ ແລະ ອະນິເມະ</a> ກັບ <a href="/category/drama/">ໜັງດຣາມ່າ</a> ໃຫ້ເລືອກ.</p>
                             <p>ຖ້າຈື່ປີທີ່ໜັງອອກສາຍໄດ້ ໃຫ້ເລືອກປີໃນຕົວກອງດ້ານລຸ່ມ. ທ່ານສາມາດເລືອກໝວດໜັງໃນປີນັ້ນໄດ້ອີກດ້ວຍ.</p>
                         </div>
 

@@ -11,7 +11,7 @@ const ITEMS = [
     { label: 'ໜ້າທຳອິດ', icon: 'fa-house', href: '/' },
     { label: 'ໜັງປີ 2025', icon: 'fa-film', href: '/?year=2025' },
     { label: 'ຊີຣີ', icon: 'fa-layer-group', href: '/category/series/' },
-    { label: 'ກາຕູນ', icon: 'fa-palette', href: '/?cat=anime' },
+    { label: 'ກາຕູນ', icon: 'fa-palette', href: '/category/anime/' },
     { label: 'ຄົ້ນຫາ', icon: 'fa-magnifying-glass', href: null },
 ];
 
@@ -25,7 +25,7 @@ export default function BottomNav() {
         if (p === '/' || p === '/index.html') idx = 0;
         else if (p.includes('year=')) idx = 1;
         else if ((p.startsWith('/category/series/') || p.includes('cat=serie'))) idx = 2;
-        else if (p.includes('cat=anime')) idx = 3;
+        else if (p.startsWith('/category/anime/') || p.includes('cat=anime')) idx = 3;
         setActiveIdx(idx);
     }, []);
 

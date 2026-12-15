@@ -390,3 +390,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .discovery :focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .mood-title { gap: 12px; }
 .mood-title img { object-fit: cover; border-radius: 3px; }
+
+.info-box .synopsis { line-height: 1.8; margin-top: 1rem; color: #eee; }
+.synopsis strong, .seo-box a { color: #ffcf18; }

@@ -45,12 +45,12 @@ function searchCopy(m) {
         const episodes = m.episodes?.length || 0;
         return {
             title: `ເບິ່ງຊີຣີ ${m.title} | BOENGNANG`,
-            description: `ເບິ່ງຊີຣີ ${m.title} ອອນໄລນ໌. ມີ ${episodes} ຕອນໃນລາຍການ ເລືອກຕອນທີ່ຢາກເບິ່ງໄດ້ທີ່ BOENGNANG.`,
+            description: m.synopsis || `ເບິ່ງຊີຣີ ${m.title} ອອນໄລນ໌. ມີ ${episodes} ຕອນໃນລາຍການ ເລືອກຕອນທີ່ຢາກເບິ່ງໄດ້ທີ່ BOENGNANG.`,
         };
     }
     return {
         title: `ເບິ່ງໜັງ ${m.title}${quality} | BOENGNANG`,
-        description: `ເບິ່ງ ${m.title} ອອນໄລນ໌ທີ່ BOENGNANG ແລະ ເລືອກໜັງເລື່ອງອື່ນຈາກລາຍການແນະນຳ.`,
+        description: m.synopsis || `ເບິ່ງ ${m.title} ອອນໄລນ໌ທີ່ BOENGNANG ແລະ ເລືອກໜັງເລື່ອງອື່ນຈາກລາຍການແນະນຳ.`,
     };
 }
 
@@ -187,8 +187,9 @@ export default async function MoviePage({ params }) {
                             <div className="meta-tags">
                                 <span><i className="fas fa-video"></i> {m.quality || 'HD'}</span>
                                 <span><i className="fas fa-tag"></i> <a href={categoryUrl} style={{ color: '#aaa', textDecoration: 'none' }}>{catLabel}</a></span>
-                                <span><i className="fas fa-calendar-alt"></i> Update: 2025</span>
+                                {yearMatch && <span><i className="fas fa-calendar-alt"></i> {yearMatch[1]}</span>}
                             </div>
+                            {m.synopsis && <p className="synopsis" lang="lo"><strong>ເລື່ອງຫຍໍ້</strong> {m.synopsis}</p>}
                         </article>
 
                         <AdBanner />

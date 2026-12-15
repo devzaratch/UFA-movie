@@ -74,10 +74,25 @@ const ldGraph = (html) => [...html.matchAll(/<script type="application\/ld\+json
     .map((m) => { try { return JSON.parse(m[1]); } catch { return null; } })
     .filter(Boolean);
 
-for (const [slug, { category, heading }] of Object.entries(categoryPages)) {
+if ((home.match(/rel="canonical"/g) || []).length !== 1 || !home.includes(`rel="canonical" href="${SITE}/"`)) {
+    throw new Error('Expected exactly one homepage canonical for all filter URLs');
+}
+const stories = movieDatabase.filter(m => m.synopsis);
+if (!stories.length || new Set(stories.map(m => m.synopsis)).size !== stories.length) {
+    throw new Error('Missing or repeated synopses');
+}
+for (const m of stories) {
+    const html = readPage(`movie/${decodeURIComponent(slugify(m.id, m.title))}/index.html`);
+    if (!html.replaceAll('<!-- -->', '').includes(`</strong> ${m.synopsis}</p>`) || !html.includes(`name="description" content="${m.synopsis}"`)) {
+        throw new Error(`Missing synopsis or meta description for ${m.id}`);
+    }
+}
+for (const [slug, { category, heading, picks, guide }] of Object.entries(categoryPages)) {
     const path = `/category/${slug}/`;
     const html = readPage(`category/${slug}/index.html`);
     const expected = catalogEntries.filter((movie) => movie.category === category);
+    const hasPicks = picks.every(id => expected.some(m => m.id === id));
+    if (html.includes(`<p>${guide}</p>`) !== hasPicks) throw new Error(`Invalid guide for ${slug}`);
     const cards = [...html.matchAll(/<a class="card" href="([^"]+)" data-cat="([^"]+)"/g)];
     if (!home.includes(`href="${path}"`) || !urls.includes(SITE + path)
         || !html.includes(`rel="canonical" href="${SITE}${path}"`)
