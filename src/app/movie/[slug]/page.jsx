@@ -39,6 +39,26 @@ export function generateStaticParams() {
     return Array.from(bySlug.keys(), slug => ({ slug }));
 }
 
+function SynopsisCredit({ source, type }) {
+    if (!source) return null;
+    const [provider, id] = source.split('-');
+    const series = type === 'series';
+    const dataset = provider === 'daily' ? 'alanvourch/tmdb-movies-daily-updates'
+        : series ? 'asaniczka/full-tmdb-tv-shows-dataset-2023-150k-shows'
+        : 'asaniczka/tmdb-movies-dataset-2023-930k-movies';
+    return (
+        <small className="synopsis-credit" lang="lo">
+            ແປ ແລະ ຫຍໍ້ດ້ວຍລະບົບອັດຕະໂນມັດຈາກ{' '}
+            {provider === 'tvmaze' ? <>
+                <a href={`https://www.tvmaze.com/shows/${id}`}>TVmaze</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+            </> : <>
+                <a href={`https://www.themoviedb.org/${series ? 'tv' : 'movie'}/${id}`}>TMDB</a> · <a href={`https://www.kaggle.com/datasets/${dataset}`}>{dataset.split('/')[0]}</a>
+                {' · '}{provider === 'daily' ? <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> : <a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By</a>}
+            </>}
+        </small>
+    );
+}
+
 function searchCopy(m) {
     const quality = m.quality ? ' ' + m.quality : '';
     if (m.type === 'series') {
@@ -190,6 +210,7 @@ export default async function MoviePage({ params }) {
                                 {yearMatch && <span><i className="fas fa-calendar-alt"></i> {yearMatch[1]}</span>}
                             </div>
                             {m.synopsis && <p className="synopsis" lang="lo"><strong>ເລື່ອງຫຍໍ້</strong> {m.synopsis}</p>}
+                            {m.synopsis && <SynopsisCredit source={m.synopsisSource} type={m.type} />}
                         </article>
 
                         <AdBanner />
@@ -224,7 +245,7 @@ export default async function MoviePage({ params }) {
 
             {[schema, breadcrumbSchema, videoSchema].filter(Boolean).map(item => (
                 <script key={item['@type']} type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }} />
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(item).replaceAll('<', '\\u003c') }} />
             ))}
         </>
     );

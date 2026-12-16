@@ -393,3 +393,5 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 
 .info-box .synopsis { line-height: 1.8; margin-top: 1rem; color: #eee; }
 .synopsis strong, .seo-box a { color: #ffcf18; }
+.synopsis-credit { display: block; margin-top: .5rem; color: #bbb; }
+.synopsis-credit a { color: inherit; text-decoration: underline; }

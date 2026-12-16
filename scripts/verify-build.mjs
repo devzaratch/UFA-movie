@@ -78,12 +78,22 @@ if ((home.match(/rel="canonical"/g) || []).length !== 1 || !home.includes(`rel="
     throw new Error('Expected exactly one homepage canonical for all filter URLs');
 }
 const stories = movieDatabase.filter(m => m.synopsis);
-if (!stories.length || new Set(stories.map(m => m.synopsis)).size !== stories.length) {
-    throw new Error('Missing or repeated synopses');
-}
+if (!stories.length) throw new Error('Missing synopses');
+const storyOwners = new Map();
+const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;');
 for (const m of stories) {
+    const owner = m.synopsisSource || DUPLICATE_TO_CANONICAL[m.id] || m.id;
+    if (!/\p{Script=Lao}/u.test(m.synopsis) || (storyOwners.has(m.synopsis) && storyOwners.get(m.synopsis) !== owner)) {
+        throw new Error(`Invalid or repeated synopsis for ${m.id}`);
+    }
+    storyOwners.set(m.synopsis, owner);
     const html = readPage(`movie/${decodeURIComponent(slugify(m.id, m.title))}/index.html`);
-    if (!html.replaceAll('<!-- -->', '').includes(`</strong> ${m.synopsis}</p>`) || !html.includes(`name="description" content="${m.synopsis}"`)) {
+    const text = escapeHtml(m.synopsis);
+    if (!html.replaceAll('<!-- -->', '').includes(`</strong> ${text}</p>`)
+        || !html.includes(`name="description" content="${text}"`)
+        || !ldGraph(html).some(item => ['Movie', 'TVSeries'].includes(item['@type']) && item.description === m.synopsis)
+        || (m.synopsisSource && !html.includes('class="synopsis-credit"'))) {
         throw new Error(`Missing synopsis or meta description for ${m.id}`);
     }
 }
