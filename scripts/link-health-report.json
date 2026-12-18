@@ -1,7 +1,7 @@
 {
- "checkedAt": "2026-12-17T21:24:39.619Z",
+ "checkedAt": "2026-12-18T21:15:15.201Z",
  "titles": 5046,
- "deadTitles": 3275,
+ "deadTitles": 3276,
  "hosts": {
   "master.streamhls.com": {
    "total": 3098,
@@ -21,7 +21,7 @@
   },
   "vdohls.com": {
    "total": 9103,
-   "alive": 8774
+   "alive": 8772
   },
   "playerufa2.com": {
    "total": 2,
