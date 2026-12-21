@@ -1,0 +1,119 @@
+name: Check BOENGNANG production playback
+on:
+  push:
+    branches: [codex/check-series-c91f66f]
+permissions: {}
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Prepare browser
+        working-directory: ${{ runner.temp }}
+        run: npm install --no-save playwright@1.56.1
+      - name: Test live catalog and playback
+        working-directory: ${{ runner.temp }}
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          import assert from 'node:assert/strict';
+          const site = 'https://boengnang.vercel.app';
+          const browser = await chromium.launch({ channel: 'chrome' });
+          const note = message => console.log('::notice::' + message);
+          async function test(name, fn) {
+            const page = await browser.newPage();
+            page.setDefaultTimeout(20000);
+            const issues = new Set();
+            page.on('response', r => {
+              if (r.status() >= 400) issues.add(new URL(r.url()).hostname + ' ' + r.status());
+            });
+            page.on('requestfailed', r => {
+              if (r.failure().errorText !== 'net::ERR_ABORTED') issues.add(new URL(r.url()).hostname + ' ' + r.failure().errorText);
+            });
+            page.on('pageerror', e => issues.add(e.message.slice(0,90)));
+            try {
+              await fn(page);
+              note(name + ' passed');
+            } catch(e) {
+              const state = await page.evaluate(() => Array.from(document.querySelectorAll('video'),v=>[v.currentTime,v.duration,v.readyState,v.paused,v.videoWidth,v.error?.code])).catch(()=>[]);
+              console.log('::error::' + name + ' ' + e.message.split('\n')[0] + ' ' + JSON.stringify(state) + ' ' + [...issues].slice(0,7).join(', '));
+              process.exitCode = 1;
+            } finally { await page.close(); }
+          }
+          async function open(page,path) {
+            const res = await page.goto(site + path, {waitUntil:'domcontentloaded',timeout:40000});
+            assert.equal(res.status(),200);
+          }
+          async function watch(page,name) {
+            const video = page.locator('.artplayer-app video');
+            await video.waitFor({state:'attached'});
+            await page.waitForFunction(()=> {
+              const v=document.querySelector('.artplayer-app video');
+              return v && !v.paused && v.videoWidth>0 && v.currentTime>0 && v.duration>60;
+            },null,{timeout:30000});
+            const [time,frames] = await video.evaluate(v=>[v.currentTime,v.getVideoPlaybackQuality().totalVideoFrames]);
+            await page.waitForFunction(([t,f])=>{
+              const v=document.querySelector('.artplayer-app video');
+              return v.currentTime>=t+5 && v.getVideoPlaybackQuality().totalVideoFrames>f+20;
+            },[time,frames],{timeout:25000});
+            note(name+' '+await video.evaluate(v=>[v.videoWidth+'x'+v.videoHeight,Math.floor(v.currentTime)+'s',v.getVideoPlaybackQuality().totalVideoFrames+' frames'].join(' ')));
+            return video.evaluate(v=>v.currentSrc);
+          }
+          let paths;
+          for(let i=0;i<48;i++){
+            const res=await fetch(site+'/');
+            const html=await res.text();
+            if(html.includes('id="library"') && html.includes('href="/#library"')){
+              paths=[...html.matchAll(/<a class="card[^"]*" href="([^"]+)"/g)].map(m=>m[1]);
+              break;
+            }
+            if(i===47)throw Error('Library not deployed');
+            await new Promise(resolve=>setTimeout(resolve,10000));
+          }
+          assert(paths.length>1000);
+          async function skip(page){
+           for(let i=0;i<2;i++) await page.locator('#skipBtn:enabled').click();
+           await page.locator('#adLayer').waitFor({state:'detached'});
+          }
+          async function actual(id,episodes){
+           await test(id,async page=>{
+            const href=paths.find(h=>h.endsWith('-'+id+'/'));
+            assert(href);
+            await open(page,href);
+            assert.equal(await page.locator('.ep-btn').count(),episodes);
+            const fav=page.locator('.list-actions button').first();
+            await skip(page);
+            const video=page.locator('.artplayer-app video');
+            await watch(page,id);
+            await fav.click();
+            assert.equal(await fav.getAttribute('aria-pressed'),'true','favorite immediately after pressing');
+            note('favorite before EP change '+await page.evaluate(()=>localStorage.getItem('bn:library')));
+            const q=await page.locator('.stream-quality').evaluate(el=>el.disabled?'single/automatic':Array.from(el.options).map(o=>o.value).join(','));
+            if(episodes){
+              await video.evaluate(v=>v.currentTime=v.duration-8);
+              await page.locator('.next-ep').waitFor({timeout:30000});
+              await page.waitForFunction(()=>document.querySelectorAll('.ep-btn')[1].classList.contains('active'),null,{timeout:45000});
+              await watch(page,id+' auto EP2');
+              await page.locator('.ep-btn').nth(2).click();
+              await watch(page,id+' manual EP3');
+            }
+            await video.evaluate(v=>v.currentTime=32);
+            await page.waitForFunction(id=>JSON.parse(localStorage.getItem('bn:resume')||'{}')[id]?.t>=31,id);
+            note('before going home '+await page.evaluate(()=>[localStorage.getItem('bn:library'),localStorage.getItem('bn:resume')].join(' ')));
+            await open(page,'/');
+            const saved=page.locator('#library .viewer-item a').first();
+            await saved.waitFor();
+            assert.equal(await saved.getAttribute('href'),href,'shelf URL');
+            await saved.click();
+            await skip(page);
+            await page.waitForFunction(()=>{const v=document.querySelector('.artplayer-app video');return v&&!v.paused&&v.videoWidth>0&&v.currentTime>=31});
+            if(episodes)assert(await page.locator('.ep-btn').nth(2).evaluate(el=>el.classList.contains('active')));
+            note('after resume '+await page.evaluate(()=>[localStorage.getItem('bn:library'),localStorage.getItem('bn:resume')].join(' ')));
+            assert.equal(await fav.getAttribute('aria-pressed'),'true','favorite after reload');
+            note(id+' resume '+Math.floor(await video.evaluate(v=>v.currentTime))+'s favorite OK quality '+q);
+           });
+          }
+          
+          await actual('s5200',8);
+          await browser.close();
+          JS
