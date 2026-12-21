@@ -198,7 +198,7 @@ export default async function MoviePage({ params }) {
 
                 <div className="movie-layout">
                     <div className="movie-main">
-                        <Player movie={m} />
+                        <Player movie={m} poster={posterFor(m)} />
 
                         <ReportButton movie={m} />
 

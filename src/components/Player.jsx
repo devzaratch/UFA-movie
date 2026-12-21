@@ -4,6 +4,9 @@
 // The movie entry is passed as a prop (build-time data), the CDN libraries
 // (hls.js, Artplayer) are injected at runtime and awaited before init.
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ListButtons } from './Library.jsx';
+import { RESUME, progress, readMap, updateList } from '../lib/viewer.js';
 import { track } from '@vercel/analytics';
 import { WORKER_BASE } from '../data/site-info.js';
 import { AD_CONFIG, activeAds } from '../data/ads.js';
@@ -23,18 +26,48 @@ const withProxy = (url) => {
     }
 };
 
+const scripts = new Map();
 function loadScript(src) {
-    return new Promise((resolve, reject) => {
-        if (document.querySelector(`script[src="${src}"]`)) return resolve();
-        const s = document.createElement('script');
-        s.src = src;
-        s.onload = resolve;
-        s.onerror = () => reject(new Error(`failed to load ${src}`));
-        document.body.appendChild(s);
-    });
+    if (!scripts.has(src)) {
+        scripts.set(src, new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.onload = resolve;
+            script.onerror = () => {
+                scripts.delete(src);
+                script.remove();
+                reject(new Error('Player library unavailable'));
+            };
+            document.body.appendChild(script);
+        }));
+    }
+    return scripts.get(src);
 }
 
-export default function Player({ movie }) {
+function NextPanel({ children }) {
+    const [target, setTarget] = useState(null);
+    useEffect(() => {
+        const sync = () => {
+            const el = document.fullscreenElement;
+            setTarget(el?.querySelector('video') ? el : null);
+        };
+        sync();
+        document.addEventListener('fullscreenchange', sync);
+        return () => document.removeEventListener('fullscreenchange', sync);
+    }, []);
+    return target ? createPortal(children, target) : children;
+}
+
+function applyQuality(hls, choice) {
+    if (!hls?.levels.length) return;
+    // The source may offer different levels on each episode.
+    const lowest = hls.levels.reduce((min, level, i, all) =>
+        level.bitrate < all[min].bitrate ? i : min, 0);
+    hls.nextLevel = choice === 'save' ? lowest :
+        hls.levels.findIndex(level => level.height === Number(choice));
+}
+
+export default function Player({ movie, poster }) {
     const m = movie.type === 'series' && !movie.episodes?.length
         ? { ...movie, type: 'movie' }
         : movie;
@@ -48,39 +81,29 @@ export default function Player({ movie }) {
     const [activeEp, setActiveEp] = useState(0);
     const [initError, setInitError] = useState(null);
     const [playError, setPlayError] = useState(false);
-    // Bumping this re-runs the init effect: used by the "try again" button
-    // after a fatal stream/player error.
+    // Reinitialize the media source on retry or episode change.
     const [reloadKey, setReloadKey] = useState(0);
-    // Auto-play next episode (plan #4 item 9): an 8s countdown after "ended",
-    // cancellable, and switchable off once and for all.
     const AUTO_NEXT_KEY = 'bn:autonext';
-    const NEXT_SECONDS = 8;
+    const NEXT_SECONDS = 10;
+    const quality = useRef('auto');
+    const playOnReady = useRef(false);
+    const [choice, setChoice] = useState('auto');
+    const [heights, setHeights] = useState([]);
+    const [qualityHint, setQualityHint] = useState('');
+    const [native, setNative] = useState(false);
     const [autoNext, setAutoNext] = useState(true);
     const [nextIn, setNextIn] = useState(0);
     const nextTimerRef = useRef(null);
     const autoNextRef = useRef(true);
 
-    const activeEpRef = useRef(0);
-
-    // "ดูต่อจากที่ค้าง" (plan item #9): per-title { ep, t } in localStorage,
-    // capped at 60 titles to stay small.
-    const RESUME_KEY = 'bn:resume';
-    const readResume = (id) => {
-        try { return JSON.parse(localStorage.getItem(RESUME_KEY) || '{}')[id] || null; } catch { return null; }
-    };
-    const saveResume = (id, v) => {
-        try {
-            const all = JSON.parse(localStorage.getItem(RESUME_KEY) || '{}');
-            all[id] = v;
-            const keys = Object.keys(all);
-            if (keys.length > 60) delete all[keys[0]];
-            localStorage.setItem(RESUME_KEY, JSON.stringify(all));
-        } catch {}
-    };
+    const activeEpRef = useRef(null);
+    const dismissed = useRef(false);
 
     // Remember the auto-play preference (default on).
     useEffect(() => {
         try {
+            quality.current = localStorage.getItem('bn:quality') || 'auto';
+            setChoice(quality.current);
             const stored = localStorage.getItem(AUTO_NEXT_KEY);
             const on = stored === null ? true : stored === '1';
             setAutoNext(on);
@@ -92,6 +115,7 @@ export default function Player({ movie }) {
         setAutoNext(on);
         autoNextRef.current = on;
         try { localStorage.setItem(AUTO_NEXT_KEY, on ? '1' : '0'); } catch {}
+        dismissed.current = !on;
         if (!on) cancelNext();
     };
 
@@ -126,38 +150,54 @@ export default function Player({ movie }) {
     // Load CDN libs + create the player once per entry (and on manual retry)
     useEffect(() => {
         let disposed = false;
+        let detach;
+        setHeights([]);
+        setQualityHint('');
         Promise.all([
             loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'),
             loadScript('https://cdn.jsdelivr.net/npm/artplayer@5/dist/artplayer.js'),
         ])
             .then(() => {
-                if (disposed || !window.Artplayer || !window.Hls) return;
+                if (disposed) return;
+                if (!window.Artplayer || !window.Hls) throw new Error('Player library unavailable');
+                const saved = readMap(RESUME)[m.id];
+                const ep = activeEpRef.current ?? (m.type === 'series' && Number.isInteger(saved?.ep) && m.episodes[saved.ep] ? saved.ep : 0);
+                activeEpRef.current = ep;
+                setActiveEp(ep);
                 const art = new window.Artplayer({
                     container: '.artplayer-app',
-                    url: withProxy(m.type === 'series' ? m.episodes[0].url : m.url),
+                    url: withProxy(m.type === 'series' ? m.episodes[ep].url : m.url),
                     type: 'm3u8',
                     setting: true,
                     fullscreen: true,
                     pip: true,
                     customType: {
-                        m3u8: (video, url) => {
-                            // One live hls instance at a time: destroying the old one
-                            // before every load prevents the memory leak that used to
-                            // freeze long binge sessions / episode switching.
-                            destroyHls();
-                            const hls = new window.Hls();
+                        m3u8(video, url) {
+                            if (disposed) return;
+                            const fail = () => {
+                                if (disposed) return;
+                                destroyHls();
+                                cancelNext();
+                                setPlayError(true);
+                            };
+                            if (!window.Hls.isSupported()) {
+                                if (!video.canPlayType('application/vnd.apple.mpegurl')) return fail();
+                                video.onerror = fail;
+                                video.src = url;
+                                setNative(true);
+                                return;
+                            }
+                            const hls = new window.Hls({ startLevel: quality.current === 'save' ? 0 : -1 });
                             hlsRef.current = hls;
-                            // Dead/expired stream links would otherwise leave an
-                            // endless buffering spinner — surface a clear notice
-                            // and a retry button.
+                            hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+                                if (disposed || hls !== hlsRef.current) return;
+                                const heights = [...new Set(hls.levels.map(l => l.height).filter(Boolean))];
+                                setHeights(heights.sort((a, b) => a - b));
+                                if (heights.length < 2) setQualityHint(heights.length ? 'ต้นทางมีเพียง ' + heights[0] + 'p' : 'ต้นทางไม่ระบุความละเอียด');
+                                applyQuality(hls, quality.current);
+                            });
                             hls.on(window.Hls.Events.ERROR, (_, data) => {
-                                if (data && data.fatal && !disposed) {
-                                    destroyHls();
-                                    setPlayError(true);
-                                    if (artRef.current && artRef.current.notice) {
-                                        artRef.current.notice.show = 'ບໍ່ສາມາດໂຫຼດວິດີໂອໄດ້ (โหลดวิดีโอไม่ได้) — ແຫຼ່ງສຕຼີມອາດໝົດອາຍຸ ກະລຸນາລອງໜັງອື່ນກ່ອນ';
-                                    }
-                                }
+                                if (data.fatal && hls === hlsRef.current) fail();
                             });
                             hls.loadSource(url);
                             hls.attachMedia(video);
@@ -165,51 +205,78 @@ export default function Player({ movie }) {
                     },
                 });
                 artRef.current = art;
-
-            // Analytics: first real playback of this title (plan item #8)
-            let started = false;
-            art.on('video:play', () => {
-                if (started) return;
-                started = true;
-                track('play_started', { movie: m.id, category: m.category, type: m.type || 'movie' });
-            });
-
-            // Series: roll into the next episode when this one ends
-            // (plan #4 item 9) — unless the viewer switched it off.
-            art.on('video:ended', () => {
-                if (m.type !== 'series' || !m.episodes) return;
-                const next = activeEpRef.current + 1;
-                if (next >= m.episodes.length || !autoNextRef.current) return;
-                startNextCountdown(next);
-            });
-
-            // Resume where the viewer left off: saved episode + position
-            const saved = readResume(m.id);
-            if (saved) {
-                if (m.type === 'series' && saved.ep > 0 && m.episodes && m.episodes[saved.ep]) {
-                    art.switchUrl(withProxy(m.episodes[saved.ep].url));
-                    activeEpRef.current = saved.ep;
-                    setActiveEp(saved.ep);
-                }
-                if (saved.t > 20) {
-                    art.once('video:canplay', () => { try { art.seek(saved.t); } catch {} });
-                }
-            }
-            // Save progress while watching (throttled to one write / 5s)
-            let lastSave = 0;
-            art.on('video:timeupdate', () => {
-                const now = Date.now();
-                if (now - lastSave < 5000) return;
-                lastSave = now;
-                try {
-                    const t = art.getCurrentTime ? art.getCurrentTime() : 0;
-                    if (t > 0) saveResume(m.id, { ep: activeEpRef.current, t });
-                } catch {}
-            });
+                const video = art.video;
+                let ended = false;
+                let preview = 0;
+                dismissed.current = false;
+                let lastSave = 0;
+                let ready = false;
+                const save = () => {
+                    const t = video.currentTime;
+                    if (!ready || ended || disposed || video.ended || t < 1 || video.seeking || activeEpRef.current !== ep) return;
+                    lastSave = Date.now();
+                    progress(m.id, { ep, t, duration: video.duration });
+                };
+                const hasNext = m.type === 'series' && !!m.episodes[ep + 1];
+                art.once('video:loadedmetadata', () => {
+                    if (disposed) return;
+                    if (saved?.ep === ep && saved.t > 0 && saved.t < video.duration) {
+                        video.currentTime = saved.t;
+                    }
+                    ready = true;
+                });
+                art.once('video:canplay', () => {
+                    if (!disposed && playOnReady.current && !document.getElementById('adLayer')) {
+                        playOnReady.current = false;
+                        video.play().catch(() => {});
+                    }
+                });
+                art.on('video:play', () => {
+                    if (ended) {
+                        ended = false;
+                        dismissed.current = false;
+                        cancelNext();
+                    }
+                });
+                art.once('video:playing', () => {
+                    track('play_started', { movie: m.id, category: m.category, type: m.type || 'movie' });
+                });
+                art.on('video:timeupdate', () => {
+                    if (!video.paused && Date.now() - lastSave >= 5000) save();
+                    if (!hasNext || !autoNextRef.current || ended || video.seeking) return;
+                    const remaining = Math.ceil(video.duration - video.currentTime);
+                    if (remaining > NEXT_SECONDS) dismissed.current = false;
+                    if (remaining > 0 && !dismissed.current) {
+                        const seconds = remaining <= NEXT_SECONDS ? remaining : 0;
+                        if (preview !== seconds) setNextIn(seconds);
+                        preview = seconds;
+                    }
+                });
+                art.on('video:pause', save);
+                art.on('video:seeked', save);
+                window.addEventListener('pagehide', save);
+                detach = () => {
+                    window.removeEventListener('pagehide', save);
+                    video.onerror = null;
+                };
+                art.on('video:ended', () => {
+                    if (disposed || ended || activeEpRef.current !== ep) return;
+                    ended = true;
+                    if (hasNext) {
+                        progress(m.id, { ep: ep + 1, t: 0 });
+                        if (!autoNextRef.current || dismissed.current) return;
+                        if (preview) playEpisode(ep + 1, true);
+                        else startNextCountdown(ep + 1);
+                    } else {
+                        progress(m.id, null);
+                        updateList(m.id, 'watched', true);
+                    }
+                });
             })
             .catch((err) => !disposed && setInitError(err.message));
         return () => {
             disposed = true;
+            detach?.();
             cancelNext();
             destroyHls();
             // destroy(false) keeps the .artplayer-app container div so a
@@ -244,7 +311,8 @@ export default function Player({ movie }) {
         } else {
             setAdsDone(true);
             const art = artRef.current;
-            if (art) art.play();
+            if (art) art.video.play().catch(() => {});
+            else playOnReady.current = true;
         }
     };
 
@@ -261,20 +329,22 @@ export default function Player({ movie }) {
 
     const playEpisode = (i, auto = false) => {
         const art = artRef.current;
-        if (!art) return;
+        if (!art || !m.episodes[i] || i === activeEpRef.current) return;
         cancelNext();
         setPlayError(false);
         activeEpRef.current = i;
-        saveResume(m.id, { ep: i, t: 0 });
-        art.switchUrl(withProxy(movie.episodes[i].url));
+        playOnReady.current = true;
+        progress(m.id, { ep: i, t: 0 });
         setActiveEp(i);
+        setReloadKey(k => k + 1);
         track(auto ? 'auto_next_played' : 'episode_selected', { movie: m.id, ep: i });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (!auto) document.querySelector('.player-container')?.scrollIntoView({ behavior: 'smooth' });
     };
 
     const retry = () => {
         setPlayError(false);
         setInitError(null);
+        playOnReady.current = true;
         setReloadKey((k) => k + 1);
     };
 
@@ -317,7 +387,9 @@ export default function Player({ movie }) {
 
                 <div className="artplayer-app"></div>
                 {nextIn > 0 && (
-                    <div className="next-ep" role="status" aria-live="polite">
+                    <NextPanel>
+                    <div className="next-ep" role="status" aria-live="polite" onClick={e => e.stopPropagation()}>
+                        <img src={poster} alt="" width="52" height="78" />
                         <p className="next-ep-title">
                             ຕອນຕໍ່ໄປ (ตอนต่อไป) ໃນ {nextIn} ວິນາທີ
                             {m.episodes && m.episodes[activeEp + 1]
@@ -328,15 +400,17 @@ export default function Player({ movie }) {
                             <button type="button" className="next-ep-play" onClick={() => playEpisode(activeEp + 1, true)}>
                                 <i className="fas fa-play" aria-hidden="true"></i> ເບິ່ງຕອນນີ້ (เล่นเลย)
                             </button>
-                            <button type="button" className="next-ep-cancel" onClick={cancelNext}>
+                            <button type="button" className="next-ep-cancel" onClick={() => { dismissed.current = true; cancelNext(); }}>
                                 ຍົກເລີກ (ยกเลิก)
                             </button>
                         </div>
                         <label className="next-ep-auto">{autoNextControl}</label>
                     </div>
+                    </NextPanel>
                 )}
                 {(initError || playError) && (
                     <div className="retry-row">
+                        <span role="alert">ໂຫຼດວິດີໂອບໍ່ໄດ້ (โหลดวิดีโอไม่ได้)</span>
                         <button type="button" className="retry-btn" onClick={retry}>
                             <i className="fas fa-rotate-right" aria-hidden="true"></i>{' '}
                             ລອງໂຫຼດໃໝ່ (ลองโหลดใหม่)
@@ -344,6 +418,28 @@ export default function Player({ movie }) {
                     </div>
                 )}
             </div>
+
+            <div className="view-controls">
+                <label>
+                    ຄຸນນະພາບ (คุณภาพ){' '}
+                    <select className="stream-quality" value={heights.includes(Number(choice)) ? choice : choice === 'save' ? 'save' : 'auto'}
+                        disabled={native || heights.length < 2}
+                        onChange={event => {
+                            const value = event.target.value;
+                            quality.current = value;
+                            setChoice(value);
+                            applyQuality(hlsRef.current, value);
+                            try { localStorage.setItem('bn:quality', value); } catch {}
+                        }}>
+                        <option value="auto">ອັດຕະໂນມັດ (อัตโนมัติ)</option>
+                        <option value="save">ປະຢັດເນັດ (ประหยัดเน็ต)</option>
+                        {heights.map(h => <option key={h} value={h}>{h}p</option>)}
+                    </select>
+                </label>
+                {native ? <small>เบราว์เซอร์ปรับคุณภาพอัตโนมัติ</small> :
+                    heights.length < 2 && <small>{qualityHint}</small>}
+            </div>
+            <ListButtons id={m.id} />
 
             {m.type === 'series' && (
                 <article className="info-box">

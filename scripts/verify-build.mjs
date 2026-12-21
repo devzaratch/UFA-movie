@@ -54,6 +54,9 @@ const results = pick.filter(Boolean).map(u => {
     let schema = null;
     try { schema = JSON.parse(ld[1]); } catch {}
 
+    if (!html.includes('class="stream-quality"') || !html.includes('class="list-actions"')) {
+        throw new Error(`Missing player controls on ${decoded}`);
+    }
     const isSeries = (html.match(/class="ep-btn/g) || []).length > 0;
     return {
         url: decoded,
@@ -146,6 +149,9 @@ if (catalogEntries.some(m => 'url' in m || 'episodes' in m)) {
 }
 const expectedPages = Math.ceil(expectedLive / PER_PAGE);
 const pageDirs = (() => { try { return readdirSync(join(OUT, 'page')).length; } catch { return 0; } })();
+if (!home.includes('id="library"') || (home.match(/class="poster-heart"/g) || []).length !== PER_PAGE) {
+    throw new Error('Missing library or favorite buttons');
+}
 const homeCardHrefs = [...home.matchAll(/class="card[^"]*"\s+href="([^"]+)"/g)].map((m) => m[1]);
 const newestTitle = liveList.at(-1);
 const newestSlug = newestTitle ? `/movie/${slugify(newestTitle.id, newestTitle.title)}/` : null;

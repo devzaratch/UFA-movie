@@ -7,6 +7,7 @@ import { CATEGORY_LABEL } from '../lib/categories.js';
 import { normalizeText, stripMarks } from '../lib/search.js';
 import { PER_PAGE } from '../lib/paging.js';
 import Pagination from './Pagination.jsx';
+import { Library } from './Library.jsx';
 import MovieCard from './MovieCard.jsx';
 
 const CATS = ['all', ...Object.keys(CATEGORY_LABEL)];
@@ -121,6 +122,7 @@ export default function HomeGrid({ entries }) {
     };
     return (
         <div className="catalog-wrap">
+            <Library entries={entries} />
             <div className="filter-bar" ref={barRef}>
                 <div className="chip-list" role="tablist" aria-label="ໝວດໝູ່ (หมวดหมู่)">
                     {CATS.map((k) => (

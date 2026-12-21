@@ -1,3 +1,4 @@
+import { LibraryProvider } from '../components/Library.jsx';
 import { Analytics } from '@vercel/analytics/react';
 import StickyAd from '../components/StickyAd.jsx';
 import { SITE } from './sitemap.js';
@@ -28,7 +29,7 @@ export default function RootLayout({ children }) {
                 <link rel="preconnect" href="https://cdn.jsdelivr.net" />
                 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
                 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&display=swap" rel="stylesheet" />
-                {children}
+                <LibraryProvider>{children}</LibraryProvider>
                 <StickyAd />
                 {/* Vercel Analytics (privacy-friendly, no cookie banner needed) */}
                 <Analytics />
