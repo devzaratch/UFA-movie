@@ -1,0 +1,103 @@
+name: Check BOENGNANG production playback
+on:
+  push:
+    branches: [codex/perfect-crown-final-episodes-c91f66f]
+permissions: {}
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Prepare browser
+        working-directory: ${{ runner.temp }}
+        run: npm install --no-save playwright@1.56.1
+      - name: Test live catalog and playback
+        working-directory: ${{ runner.temp }}
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          import assert from 'node:assert/strict';
+          const site = 'https://boengnang.vercel.app';
+          const browser = await chromium.launch({ channel: 'chrome' });
+          const note = message => console.log('::notice::' + message);
+          async function test(name, fn) {
+            const page = await browser.newPage();
+            page.setDefaultTimeout(20000);
+            const issues = new Set();
+            page.on('response', r => {
+              if (r.status() >= 400) issues.add(new URL(r.url()).hostname + ' ' + r.status());
+            });
+            page.on('requestfailed', r => {
+              if (r.failure().errorText !== 'net::ERR_ABORTED') issues.add(new URL(r.url()).hostname + ' ' + r.failure().errorText);
+            });
+            page.on('pageerror', e => issues.add(e.message.slice(0,90)));
+            try {
+              await fn(page);
+              note(name + ' passed');
+            } catch(e) {
+              const state = await page.evaluate(() => Array.from(document.querySelectorAll('video'),v=>[v.currentTime,v.duration,v.readyState,v.paused,v.videoWidth,v.error?.code])).catch(()=>[]);
+              console.log('::error::' + name + ' ' + e.message.split('\n')[0] + ' ' + JSON.stringify(state) + ' ' + [...issues].slice(0,7).join(', '));
+              process.exitCode = 1;
+            } finally { await page.close(); }
+          }
+          async function open(page,path) {
+            const res = await page.goto(site + path, {waitUntil:'domcontentloaded',timeout:40000});
+            assert.equal(res.status(),200);
+          }
+          async function watch(page,name) {
+            const video = page.locator('.artplayer-app video');
+            await video.waitFor({state:'attached'});
+            await page.waitForFunction(()=> {
+              const v=document.querySelector('.artplayer-app video');
+              return v && !v.paused && v.videoWidth>0 && v.currentTime>0 && v.duration>60;
+            },null,{timeout:30000});
+            const [time,frames] = await video.evaluate(v=>[v.currentTime,v.getVideoPlaybackQuality().totalVideoFrames]);
+            await page.waitForFunction(([t,f])=>{
+              const v=document.querySelector('.artplayer-app video');
+              return v.currentTime>=t+5 && v.getVideoPlaybackQuality().totalVideoFrames>f+20;
+            },[time,frames],{timeout:25000});
+            note(name+' '+await video.evaluate(v=>[v.videoWidth+'x'+v.videoHeight,Math.floor(v.currentTime)+'s',v.getVideoPlaybackQuality().totalVideoFrames+' frames'].join(' ')));
+            return video.evaluate(v=>v.currentSrc);
+          }
+          let paths;
+          for(let i=0;i<48;i++){
+            const res=await fetch(site+'/');
+            const html=await res.text();
+            if(html.includes('id="library"') && html.includes('href="/#library"')){
+              paths=[...html.matchAll(/<a class="card[^"]*" href="([^"]+)"/g)].map(m=>m[1]);
+              break;
+            }
+            if(i===47)throw Error('Library not deployed');
+            await new Promise(resolve=>setTimeout(resolve,10000));
+          }
+          assert(paths.length>1000);
+          async function skip(page){
+           for(let i=0;i<2;i++) await page.locator('#skipBtn:enabled').click();
+           await page.locator('#adLayer').waitFor({state:'detached'});
+          }
+          
+          await test('Perfect Crown',async page=>{
+           const href=paths.find(p=>p.endsWith('-s3215/'));
+           note(href);
+           const seen=[];
+           page.on('response',r=>{if(r.url().includes('m3u8'))seen.push(r.status())});
+           page.on('requestfailed',r=>{if(r.url().includes('m3u8'))seen.push(r.failure().errorText)});
+           await open(page,href);
+           await skip(page);
+           for(const n of [10,11,12]){
+            if(n>1){
+             seen.length=0;
+             const ep=page.locator('.ep-btn').nth(n-1);
+             await ep.click();
+             await page.waitForFunction(n=>document.querySelectorAll('.ep-btn')[n-1].classList.contains('active'),n);
+             await page.waitForTimeout(800);
+            }
+            try{
+             await page.waitForFunction(()=>document.querySelector('.retry-btn')||document.querySelector('.artplayer-app video')?.currentTime>0,null,{timeout:45000});
+             if(await page.locator('.retry-btn').isVisible())throw Error('retry');
+             await watch(page,'EP'+n);
+            }catch(e){note('EP'+n+' failed '+e.message.split('\n')[0]+' '+seen.slice(-5).join(','));process.exitCode=1}
+           }
+          });
+          await browser.close();
+          JS
